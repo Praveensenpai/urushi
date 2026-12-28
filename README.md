@@ -57,7 +57,7 @@ brew install ffmpeg-full mpv
 Install the matching prebuilt binary for Linux x86_64, macOS arm64, or macOS x86_64:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Praveensenpai/urushi/main/install.sh | bash
+curl -fsSL -H 'Accept: application/vnd.github.raw+json' https://api.github.com/repos/Praveensenpai/urushi/contents/install.sh | bash
 ```
 
 It detects your OS and CPU, verifies the SHA-256 checksum, installs to `~/.local/bin/urushi` (no `sudo` needed), and registers the app launcher entry (`~/Applications/Urushi.app` on macOS for Spotlight, `~/.local/share/applications/urushi.desktop` on Linux). Pass `--dir PATH`, `--version vX.Y.Z`, or `--no-app` to customize.
