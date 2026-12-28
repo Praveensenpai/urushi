@@ -57,6 +57,7 @@ pub struct FrameRequest {
     pub slot: SlotSource,
     pub shader_dir: Option<PathBuf>,
     pub sample_path: Option<PathBuf>,
+    pub sample_start_secs: f64,
 }
 
 impl FrameRequest {
@@ -149,9 +150,10 @@ fn resolve_render_params(req: &FrameRequest) -> Result<(PathBuf, f64, String), A
             let sample = req.sample_path.clone().ok_or_else(|| {
                 AppError::InvalidOutput("no verified sample clip yet".to_string())
             })?;
+            let offset = (req.timestamp_secs - req.sample_start_secs).max(0.0);
             Ok((
                 sample,
-                0.0,
+                offset,
                 format!("scale={w}:{h}:flags=bicubic,format=rgba"),
             ))
         }

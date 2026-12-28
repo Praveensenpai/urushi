@@ -32,14 +32,18 @@ export component Inspector inherits Rectangle {
     border-color: Theme.border-subtle;
     clip: true;
 
-    ScrollView {
+    VerticalLayout {
         x: 0px;
         y: 0px;
         width: parent.width;
         height: parent.height;
-        VerticalLayout {
-            padding: 14px;
-            spacing: 10px;
+        padding: 11px;
+        spacing: 8px;
+
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                spacing: 8px;
 
         // Preset selector (HQ Modes 1-6 only)
         VerticalLayout {
@@ -115,8 +119,8 @@ export component Inspector inherits Rectangle {
                 border-width: 1px;
                 border-color: Theme.border-subtle;
                 VerticalLayout {
-                    padding: 9px;
-                    spacing: 4px;
+                    padding: 7px;
+                    spacing: 2px;
                     for item in root.shader-stack: HorizontalLayout {
                         spacing: 6px;
                         Text {
@@ -180,8 +184,8 @@ export component Inspector inherits Rectangle {
                 border-width: 1px;
                 border-color: Theme.border-subtle;
                 VerticalLayout {
-                    padding: 10px;
-                    spacing: 8px;
+                    padding: 8px;
+                    spacing: 6px;
 
                     HorizontalLayout {
                         Text {
@@ -252,61 +256,65 @@ export component Inspector inherits Rectangle {
                         }
                     }
 
-                    Text {
-                        text: root.sample-summary;
-                        color: Theme.ink-dim;
-                        font-size: Theme.font-label;
-                        wrap: word-wrap;
-                    }
-                }
-            }
-        }
-
-        Rectangle { vertical-stretch: 1; }
-
-        // Projection footer & primary CTA
-        HorizontalLayout {
-            VerticalLayout {
-                horizontal-stretch: 1;
                 Text {
-                    text: "EST. 24 MIN EP";
+                    text: root.sample-summary;
                     color: Theme.ink-dim;
-                    font-size: 10px;
-                    font-weight: 600;
+                    font-size: Theme.font-label;
+                    wrap: word-wrap;
                 }
-                Text {
-                    text: root.est-time-label;
-                    color: Theme.ink;
-                    font-size: Theme.font-small;
-                    font-weight: 600;
-                }
-            }
-            VerticalLayout {
-                alignment: end;
-                Text {
-                    text: "EST. SIZE";
-                    color: Theme.ink-dim;
-                    font-size: 10px;
-                    font-weight: 600;
-                    horizontal-alignment: right;
-                }
-                Text {
-                    text: root.proj-size-label;
-                    color: Theme.ink;
-                    font-size: Theme.font-small;
-                    font-weight: 600;
-                    horizontal-alignment: right;
                 }
             }
         }
+        }
+    }
 
-        PillButton {
-            label: "Add to Batch";
-            primary: true;
-            disabled: !root.can-bake;
-            height: 34px;
-            clicked => { root.add-to-batch(); }
+    // Projection footer & primary CTA (always visible)
+    Rectangle {
+        height: 1px;
+        background: Theme.border-subtle;
+    }
+
+    HorizontalLayout {
+        VerticalLayout {
+            horizontal-stretch: 1;
+            Text {
+                text: "EST. 24 MIN EP";
+                color: Theme.ink-dim;
+                font-size: 10px;
+                font-weight: 600;
+            }
+            Text {
+                text: root.est-time-label;
+                color: Theme.ink;
+                font-size: Theme.font-small;
+                font-weight: 600;
+            }
         }
+        VerticalLayout {
+            alignment: end;
+            Text {
+                text: "EST. SIZE";
+                color: Theme.ink-dim;
+                font-size: 10px;
+                font-weight: 600;
+                horizontal-alignment: right;
+            }
+            Text {
+                text: root.proj-size-label;
+                color: Theme.ink;
+                font-size: Theme.font-small;
+                font-weight: 600;
+                horizontal-alignment: right;
+            }
         }
+    }
+
+    PillButton {
+        label: "Add to Batch";
+        primary: true;
+        disabled: !root.can-bake;
+        height: 34px;
+        clicked => { root.add-to-batch(); }
+    }
     }
 }

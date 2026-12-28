@@ -27,7 +27,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn parse_args (args : impl IntoIterator < Item = String >) -> Result < LaunchOptions , AppError >
   ```
 
-### `src/app/tasks.rs` (Role: general, Lines: 315)
+### `src/app/tasks.rs` (Role: general, Lines: 316)
 - **Responsibility**: Core general logic in src/app/tasks.rs
 - **Imports**: use std :: path :: PathBuf , use std :: sync :: Arc , use slint :: { SharedString , Weak } , use tokio :: sync :: { mpsc , watch } , use crate :: MainWindow , use crate :: app :: SharedState , use crate :: app :: ui_sync :: { apply_probe_to_ui , frame_to_image , refresh_batch_on_ui , refresh_inspector_on_ui , sync_timeline , } , use crate :: domain :: queue :: { JobProgress , JobState , QueueItem } , use crate :: infra :: ffprobe :: probe_media , use crate :: infra :: probe :: run_preflight , use crate :: infra :: storage :: save_queue , use crate :: service :: batch_runner :: process_queue_item , use crate :: service :: preview_coord :: PairRequest , use crate :: service :: sample_verify :: { SampleRequest , run_sample_verify } 
 - **Public Functions & Signatures**:
@@ -51,7 +51,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn apply_probe_to_ui (ui : & MainWindow , report : & ProbeReport)
   ```
 
-### `src/app.rs` (Role: general, Lines: 355)
+### `src/app.rs` (Role: general, Lines: 377)
 - **Responsibility**: Core general logic in src/app.rs
 - **Imports**: use std :: path :: PathBuf , use std :: sync :: { Arc , Mutex } , use slint :: ComponentHandle , use tokio :: runtime :: Handle , use tokio :: sync :: watch , use crate :: MainWindow , use crate :: domain :: compare :: { CompareMode , SlotSource , ZoomLevel , clamp_split } , use crate :: domain :: config :: { CrfChoice , EncodeConfig , ResolutionTarget } , use crate :: domain :: preset :: ShaderPreset , use crate :: domain :: probe :: ProbeReport , use crate :: domain :: queue :: { JobProgress , JobState , QueueItem , SampleEstimate } , use crate :: infra :: ffprobe :: MediaInfo , use crate :: infra :: preview :: launch_mpv , use crate :: infra :: storage :: { load_config , load_queue , save_config , save_queue } , use crate :: service :: preview_coord :: PreviewCoordinator , use tasks :: { load_active_file , trigger_batch_run , trigger_preflight , trigger_preview , trigger_sample_verify , } , use ui_sync :: { refresh_batch_on_ui , refresh_inspector_on_ui , sync_timeline } 
 - **Types & Enums**:
@@ -82,7 +82,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn clamp_split (ratio : f32) -> f32
   ```
 
-### `src/domain/config.rs` (Role: domain, Lines: 297)
+### `src/domain/config.rs` (Role: domain, Lines: 334)
 - **Responsibility**: Core domain logic in src/domain/config.rs
 - **Imports**: use std :: path :: { Path , PathBuf } , use serde :: { Deserialize , Serialize } , use crate :: domain :: preset :: ShaderPreset 
 - **Types & Enums**:
@@ -157,7 +157,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn platform_install_hint (tool : & str) -> String
   ```
 
-### `src/domain/queue.rs` (Role: domain, Lines: 173)
+### `src/domain/queue.rs` (Role: domain, Lines: 184)
 - **Responsibility**: Core domain logic in src/domain/queue.rs
 - **Imports**: use std :: path :: PathBuf , use serde :: { Deserialize , Serialize } , use crate :: domain :: config :: { CrfChoice , ResolutionTarget } , use crate :: domain :: preset :: ShaderPreset 
 - **Types & Enums**:
@@ -174,6 +174,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn fraction (& self , duration_secs : f64) -> f32
   fn eta_secs (& self , duration_secs : f64) -> Option < f64 >
   fn from_measurement (m : SampleMeasurement) -> Self
+  fn covers_timestamp (& self , ts_secs : f64) -> bool
   fn file_name (& self) -> String
   ```
 
@@ -211,7 +212,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   async fn verify_encoded_output (source : & MediaInfo , output_path : & Path ,) -> Result < MediaInfo , AppError >
   ```
 
-### `src/infra/preview.rs` (Role: infra, Lines: 193)
+### `src/infra/preview.rs` (Role: infra, Lines: 195)
 - **Responsibility**: Core infra logic in src/infra/preview.rs
 - **Imports**: use std :: collections :: VecDeque , use std :: path :: { Path , PathBuf } , use tokio :: process :: Command , use crate :: domain :: compare :: SlotSource , use crate :: domain :: config :: EncodeConfig , use crate :: error :: AppError , use crate :: infra :: shaders :: { build_shader_bundle , shader_cache_dir } 
 - **Types & Enums**:
@@ -278,7 +279,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   async fn process_queue_item (item : & QueueItem , config : & EncodeConfig , shader_dir : & Path , progress_tx : mpsc :: Sender < (u64 , JobProgress) > , cancel_rx : watch :: Receiver < bool > ,) -> JobOutcome
   ```
 
-### `src/service/preview_coord.rs` (Role: general, Lines: 100)
+### `src/service/preview_coord.rs` (Role: general, Lines: 103)
 - **Responsibility**: Core general logic in src/service/preview_coord.rs
 - **Imports**: use std :: path :: PathBuf , use std :: sync :: Arc , use std :: sync :: atomic :: { AtomicU64 , Ordering } , use tokio :: sync :: Mutex , use crate :: domain :: compare :: SlotSource , use crate :: error :: AppError , use crate :: infra :: preview :: { FrameCache , FrameRequest , RgbaFrame , render_frame } 
 - **Types & Enums**:
@@ -295,7 +296,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   async fn render_pair (& self , req : PairRequest , generation : u64) -> Option < PreviewPair >
   ```
 
-### `src/service/sample_verify.rs` (Role: general, Lines: 82)
+### `src/service/sample_verify.rs` (Role: general, Lines: 83)
 - **Responsibility**: Core general logic in src/service/sample_verify.rs
 - **Imports**: use std :: path :: Path , use std :: time :: Instant , use tokio :: sync :: { mpsc , watch } , use crate :: domain :: config :: { EncodeConfig , EncodeRequest } , use crate :: domain :: queue :: { JobProgress , SampleEstimate , SampleMeasurement } , use crate :: error :: AppError , use crate :: infra :: ffmpeg :: { cleanup_part_file , run_ffmpeg_with_progress } , use crate :: infra :: ffprobe :: { MediaInfo , probe_media } , use crate :: infra :: shaders :: { build_shader_bundle , shader_cache_dir } 
 - **Types & Enums**:

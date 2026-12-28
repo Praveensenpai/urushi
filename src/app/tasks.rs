@@ -114,6 +114,7 @@ pub fn trigger_preview(weak: Weak<MainWindow>, state: SharedState) {
             right_slot: guard.right_slot(),
             shader_dir: guard.probe.shader_dir.clone(),
             sample_path: guard.sample.as_ref().map(|s| s.sample_path.clone()),
+            sample_start_secs: guard.sample.as_ref().map(|s| s.start_secs).unwrap_or(0.0),
         };
         (
             guard.rt.clone(),

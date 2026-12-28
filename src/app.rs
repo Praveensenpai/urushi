@@ -136,31 +136,12 @@ fn bind_seek_and_preview_callbacks(ui: &MainWindow, state: &SharedState) {
     let weak = ui.as_weak();
     let st = Arc::clone(state);
     ui.on_seek_delta(move |delta| {
-        if let Ok(mut guard) = st.lock() {
-            let max_dur = guard
-                .active_media
-                .as_ref()
-                .map(|m| m.duration_secs)
-                .unwrap_or(0.0);
-            guard.timestamp_secs =
-                (guard.timestamp_secs + f64::from(delta)).clamp(0.0, max_dur.max(0.0));
-        }
-        sync_timeline(&weak, &st);
-        trigger_preview(weak.clone(), Arc::clone(&st));
+        apply_seek(&weak, &st, Some(f64::from(delta)), None);
     });
     let weak = ui.as_weak();
     let st = Arc::clone(state);
     ui.on_seek_fraction(move |frac| {
-        if let Ok(mut guard) = st.lock() {
-            let max_dur = guard
-                .active_media
-                .as_ref()
-                .map(|m| m.duration_secs)
-                .unwrap_or(0.0);
-            guard.timestamp_secs = (max_dur * f64::from(frac.clamp(0.0, 1.0))).max(0.0);
-        }
-        sync_timeline(&weak, &st);
-        trigger_preview(weak.clone(), Arc::clone(&st));
+        apply_seek(&weak, &st, None, Some(f64::from(frac.clamp(0.0, 1.0))));
     });
     let st = Arc::clone(state);
     ui.on_play_mpv(move || {
@@ -189,6 +170,30 @@ fn bind_seek_and_preview_callbacks(ui: &MainWindow, state: &SharedState) {
     ui.on_verify_sample(move |secs| {
         trigger_sample_verify(weak.clone(), Arc::clone(&st), secs.max(1) as u32);
     });
+}
+
+fn apply_seek(
+    weak: &slint::Weak<MainWindow>,
+    st: &SharedState,
+    delta: Option<f64>,
+    frac: Option<f64>,
+) {
+    if let Ok(mut guard) = st.lock() {
+        let max_dur = guard
+            .active_media
+            .as_ref()
+            .map(|m| m.duration_secs)
+            .unwrap_or(0.0);
+        if let Some(d) = delta {
+            guard.timestamp_secs = (guard.timestamp_secs + d).clamp(0.0, max_dur.max(0.0));
+        } else if let Some(f) = frac {
+            guard.timestamp_secs = (max_dur * f).max(0.0);
+        }
+        auto_exit_sample_if_out_of_range(&mut guard);
+    }
+    sync_timeline(weak, st);
+    refresh_inspector_on_ui(weak, st);
+    trigger_preview(weak.clone(), Arc::clone(st));
 }
 
 fn bind_inspector_callbacks(ui: &MainWindow, state: &SharedState) {
@@ -232,8 +237,16 @@ fn bind_encode_and_probe_callbacks(ui: &MainWindow, state: &SharedState) {
     let st = Arc::clone(state);
     ui.on_right_source_toggled(move |use_sample| {
         if let Ok(mut guard) = st.lock() {
-            guard.right_is_sample = use_sample && guard.sample.is_some();
+            if use_sample && let Some(sample) = guard.sample.as_ref() {
+                if !sample.covers_timestamp(guard.timestamp_secs) {
+                    guard.timestamp_secs = sample.start_secs;
+                }
+                guard.right_is_sample = true;
+            } else {
+                guard.right_is_sample = false;
+            }
         }
+        sync_timeline(&weak, &st);
         refresh_inspector_on_ui(&weak, &st);
         trigger_preview(weak.clone(), Arc::clone(&st));
     });
@@ -333,6 +346,15 @@ fn bind_batch_row_and_run_callbacks(ui: &MainWindow, state: &SharedState) {
             let _ = tx.send(true);
         }
     });
+}
+
+fn auto_exit_sample_if_out_of_range(guard: &mut AppState) {
+    if guard.right_is_sample
+        && let Some(sample) = guard.sample.as_ref()
+        && !sample.covers_timestamp(guard.timestamp_secs)
+    {
+        guard.right_is_sample = false;
+    }
 }
 
 fn push_queue_item(guard: &mut AppState, input: PathBuf, duration_secs: f64) {

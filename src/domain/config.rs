@@ -171,18 +171,28 @@ impl EncodeConfig {
         format!("libplacebo={}", parts.join(":"))
     }
 
-    /// Builds ffmpeg arguments for a full encode or bounded sample encode.
+    /// Builds ffmpeg arguments for a full encode or bounded frame-accurate sample encode.
     pub fn build_encode_args(&self, req: &EncodeRequest<'_>) -> Vec<String> {
         let mut args = vec!["-hide_banner".to_string(), "-y".to_string()];
         if let Some((start_secs, duration_secs)) = req.sample_window {
-            args.push("-ss".to_string());
-            args.push(format!("{start_secs:.3}"));
-            args.push("-t".to_string());
-            args.push(duration_secs.to_string());
+            let fast_seek = (start_secs - 10.0).max(0.0);
+            let accurate_seek = (start_secs - fast_seek).max(0.0);
+            args.extend([
+                "-ss".to_string(),
+                format!("{fast_seek:.3}"),
+                "-i".to_string(),
+                req.input.to_string_lossy().into_owned(),
+                "-ss".to_string(),
+                format!("{accurate_seek:.3}"),
+                "-t".to_string(),
+                duration_secs.to_string(),
+                "-avoid_negative_ts".to_string(),
+                "make_zero".to_string(),
+            ]);
+        } else {
+            args.extend(["-i".to_string(), req.input.to_string_lossy().into_owned()]);
         }
         args.extend([
-            "-i".to_string(),
-            req.input.to_string_lossy().into_owned(),
             "-map".to_string(),
             "0".to_string(),
             "-vf".to_string(),
@@ -272,6 +282,33 @@ mod tests {
         assert!(args.windows(2).any(|w| w == ["-c:a", "copy"]));
         assert!(args.windows(2).any(|w| w == ["-c:s", "copy"]));
         assert!(args.windows(2).any(|w| w == ["-c:t", "copy"]));
+    }
+
+    #[test]
+    fn sample_window_uses_hybrid_accurate_seek() {
+        let cfg = EncodeConfig::default();
+        let args = cfg.build_encode_args(&EncodeRequest {
+            input: Path::new("/tmp/in.mkv"),
+            output: Path::new("/tmp/sample.part.mkv"),
+            filter_graph: "libplacebo=w=1920:h=1080:format=yuv420p10le",
+            sample_window: Some((149.172, 5)),
+        });
+        let input_idx = args.iter().position(|a| a == "-i").expect("missing -i");
+        let ss_positions: Vec<usize> = args
+            .iter()
+            .enumerate()
+            .filter(|(_, a)| *a == "-ss")
+            .map(|(i, _)| i)
+            .collect();
+        assert_eq!(ss_positions.len(), 2);
+        assert!(ss_positions[0] < input_idx);
+        assert!(ss_positions[1] > input_idx);
+        assert_eq!(args[ss_positions[0] + 1], "139.172");
+        assert_eq!(args[ss_positions[1] + 1], "10.000");
+        assert!(
+            args.windows(2)
+                .any(|w| w == ["-avoid_negative_ts", "make_zero"])
+        );
     }
 
     #[test]

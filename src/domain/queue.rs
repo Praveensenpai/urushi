@@ -65,6 +65,7 @@ impl JobProgress {
 
 /// Input measurements used to construct a `SampleEstimate`.
 pub struct SampleMeasurement {
+    pub start_secs: f64,
     pub requested_secs: u32,
     pub actual_duration_secs: f64,
     pub wall_secs: f64,
@@ -76,6 +77,7 @@ pub struct SampleMeasurement {
 /// Measured results from a real 5s / 10s sample encode.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SampleEstimate {
+    pub start_secs: f64,
     pub requested_secs: u32,
     pub actual_duration_secs: f64,
     pub wall_secs: f64,
@@ -101,6 +103,7 @@ impl SampleEstimate {
         let est_min_per_24m_ep = (safe_wall * factor) / 60.0;
         let est_gib_per_24m_ep = (m.output_bytes as f64 * factor) / (1024.0 * 1024.0 * 1024.0);
         Self {
+            start_secs: m.start_secs,
             requested_secs: m.requested_secs,
             actual_duration_secs: dur,
             wall_secs: m.wall_secs,
@@ -110,6 +113,10 @@ impl SampleEstimate {
             est_gib_per_24m_ep,
             sample_path: m.sample_path,
         }
+    }
+
+    pub fn covers_timestamp(&self, ts_secs: f64) -> bool {
+        ts_secs + 0.05 >= self.start_secs && ts_secs <= self.start_secs + self.actual_duration_secs
     }
 }
 
@@ -145,6 +152,7 @@ mod tests {
     #[test]
     fn sample_estimate_projects_24m_episode() {
         let est = SampleEstimate::from_measurement(SampleMeasurement {
+            start_secs: 12.0,
             requested_secs: 5,
             actual_duration_secs: 10.0,
             wall_secs: 60.0,
@@ -152,6 +160,9 @@ mod tests {
             source_fps: 24.0,
             sample_path: PathBuf::from("/tmp/sample.mkv"),
         });
+        assert!(est.covers_timestamp(12.0));
+        assert!(est.covers_timestamp(17.5));
+        assert!(!est.covers_timestamp(30.0));
         assert!((est.fps - 4.0).abs() < 0.01);
         assert!((est.est_min_per_24m_ep - 144.0).abs() < 0.1);
         assert!((est.est_gib_per_24m_ep - 1.40625).abs() < 0.01);

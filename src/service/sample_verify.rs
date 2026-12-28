@@ -72,6 +72,7 @@ pub async fn run_sample_verify(
         .unwrap_or_else(|_| f64::from(req.duration_secs));
 
     Ok(SampleEstimate::from_measurement(SampleMeasurement {
+        start_secs: req.start_secs,
         requested_secs: req.duration_secs,
         actual_duration_secs,
         wall_secs,

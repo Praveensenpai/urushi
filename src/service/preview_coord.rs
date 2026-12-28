@@ -36,6 +36,7 @@ pub struct PairRequest {
     pub right_slot: SlotSource,
     pub shader_dir: Option<PathBuf>,
     pub sample_path: Option<PathBuf>,
+    pub sample_start_secs: f64,
 }
 
 impl PreviewCoordinator {
@@ -62,6 +63,7 @@ impl PreviewCoordinator {
             slot: req.left_slot,
             shader_dir: req.shader_dir.clone(),
             sample_path: req.sample_path.clone(),
+            sample_start_secs: req.sample_start_secs,
         };
         let right_req = FrameRequest {
             input: req.input,
@@ -70,6 +72,7 @@ impl PreviewCoordinator {
             slot: req.right_slot,
             shader_dir: req.shader_dir,
             sample_path: req.sample_path,
+            sample_start_secs: req.sample_start_secs,
         };
 
         let left = self.fetch_or_render(&left_req).await;

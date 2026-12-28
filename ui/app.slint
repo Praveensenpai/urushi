@@ -212,10 +212,13 @@ export component MainWindow inherits Window {
 
                     // Right inspector toggle + preflight chip
                     HorizontalLayout {
+                        horizontal-stretch: 0;
                         spacing: 6px;
                         if root.active-view == 0: NavPill {
                             label: "Inspector";
                             active: root.show-inspector;
+                            horizontal-stretch: 0;
+                            width: self.preferred-width;
                             y: (parent.height - self.height) / 2;
                             clicked => {
                                 root.inspector-override = root.show-inspector ? 2 : 1;
@@ -313,12 +316,15 @@ export component MainWindow inherits Window {
                                 height: 24px;
                                 y: (parent.height - self.height) / 2;
                                 Rectangle {
+                                    x: 0px;
                                     y: (parent.height - self.height) / 2;
                                     width: parent.width;
                                     height: 4px;
                                     border-radius: 2px;
                                     background: Theme.surface-elevated;
                                     Rectangle {
+                                        x: 0px;
+                                        y: 0px;
                                         width: parent.width * Math.max(0.0, Math.min(1.0, root.timeline-fraction));
                                         height: parent.height;
                                         border-radius: 2px;
