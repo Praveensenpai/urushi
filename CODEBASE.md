@@ -19,7 +19,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 - **Responsibility**: Core general logic in src/app/batch.rs
 - **Imports**: use super :: { AppState , SharedState , tasks :: trigger_batch_run , ui_sync :: refresh_batch_on_ui } , use crate :: { MainWindow , domain :: queue :: { JobProgress , JobState , QueueItem } , infra :: storage :: { save_config , save_queue } , } , use slint :: ComponentHandle , use std :: { path :: PathBuf , sync :: Arc } 
 
-### `src/app/cli.rs` (Role: cli, Lines: 127)
+### `src/app/cli.rs` (Role: cli, Lines: 156)
 - **Responsibility**: Core cli logic in src/app/cli.rs
 - **Imports**: use std :: path :: PathBuf , use crate :: domain :: preset :: ShaderPreset , use crate :: error :: AppError 
 - **Types & Enums**:
@@ -62,7 +62,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn apply_probe_to_ui (ui : & MainWindow , report : & ProbeReport)
   ```
 
-### `src/app.rs` (Role: general, Lines: 310)
+### `src/app.rs` (Role: general, Lines: 316)
 - **Responsibility**: Core general logic in src/app.rs
 - **Imports**: use std :: path :: PathBuf , use std :: sync :: { Arc , Mutex } , use slint :: ComponentHandle , use tokio :: runtime :: Handle , use tokio :: sync :: watch , use crate :: MainWindow , use crate :: domain :: compare :: { SlotSource , clamp_split } , use crate :: domain :: config :: { CrfChoice , EncodeConfig , ResolutionTarget } , use crate :: domain :: preset :: ShaderPreset , use crate :: domain :: probe :: ProbeReport , use crate :: domain :: queue :: { QueueItem , SampleEstimate } , use crate :: infra :: ffprobe :: MediaInfo , use crate :: infra :: preview :: launch_mpv , use crate :: infra :: storage :: { load_config , load_queue , save_config } , use crate :: service :: preview_coord :: PreviewCoordinator , use batch :: { bind_batch_callbacks , push_queue_item } , use tasks :: { load_active_file , trigger_preflight , trigger_preview } , use ui_sync :: { refresh_batch_on_ui , refresh_inspector_on_ui , sync_timeline } 
 - **Types & Enums**:

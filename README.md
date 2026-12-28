@@ -23,6 +23,14 @@ The centered tabs stay in place as you change views. Blue outlines mark selected
 
 ![Split comparison with Live Preset Mode A HQ](assets/compare.png)
 
+### Side-by-side comparison
+
+![Side-by-side comparison of Original and Mode A HQ](assets/compare_side_by_side.png)
+
+### Zoomed detail (200%)
+
+![200% zoomed split comparison showing linework detail](assets/compare_zoom.png)
+
 ### Verify 5s result (Original & Estimated size)
 
 ![Completed Verify 5s sample showing Original size, Estimated size, and 24-minute estimate](assets/verify.png)

@@ -12,6 +12,8 @@ pub struct LaunchOptions {
     pub timestamp_secs: Option<f64>,
     pub view: Option<i32>,
     pub split_ratio: Option<f32>,
+    pub compare_mode: Option<i32>,
+    pub zoom_index: Option<i32>,
     pub auto_verify_sample: Option<u32>,
     pub inspector_override: Option<i32>,
 }
@@ -43,6 +45,8 @@ fn apply_flag(
             let ratio: f32 = parse_num(&next_value(iter, "--split")?, "--split")?;
             opts.split_ratio = Some(ratio.clamp(0.02, 0.98));
         }
+        "--compare" => opts.compare_mode = Some(parse_compare(&next_value(iter, "--compare")?)?),
+        "--zoom" => opts.zoom_index = Some(parse_zoom(&next_value(iter, "--zoom")?)?),
         "--verify-sample" => {
             let secs: u32 = parse_num(&next_value(iter, "--verify-sample")?, "--verify-sample")?;
             opts.auto_verify_sample = Some(secs.clamp(1, 30));
@@ -52,7 +56,7 @@ fn apply_flag(
         }
         "--help" | "-h" => {
             println!(
-                "urushi [--probe-json] [--file PATH] [--mode 1..6] [--timestamp SECS] [--view compare|batch|preflight] [--split 0..1] [--verify-sample SECS] [--inspector auto|open|hidden]"
+                "urushi [--probe-json] [--file PATH] [--mode 1..6] [--timestamp SECS] [--view compare|batch|preflight] [--compare split|side-by-side|left|right] [--zoom fit|200|400] [--split 0..1] [--verify-sample SECS] [--inspector auto|open|hidden]"
             );
             std::process::exit(0);
         }
@@ -76,6 +80,25 @@ fn parse_view(val: &str) -> Result<i32, AppError> {
         "batch" => Ok(1),
         "preflight" => Ok(2),
         _ => Err(AppError::InvalidArg(format!("invalid --view: {val}"))),
+    }
+}
+
+fn parse_compare(val: &str) -> Result<i32, AppError> {
+    match val {
+        "split" => Ok(0),
+        "side-by-side" => Ok(1),
+        "left" => Ok(2),
+        "right" => Ok(3),
+        _ => Err(AppError::InvalidArg(format!("invalid --compare: {val}"))),
+    }
+}
+
+fn parse_zoom(val: &str) -> Result<i32, AppError> {
+    match val {
+        "fit" => Ok(0),
+        "200" | "200%" => Ok(2),
+        "400" | "400%" => Ok(3),
+        _ => Err(AppError::InvalidArg(format!("invalid --zoom: {val}"))),
     }
 }
 
@@ -115,6 +138,10 @@ mod tests {
                 "12.5",
                 "--split",
                 "0.35",
+                "--compare",
+                "side-by-side",
+                "--zoom",
+                "200",
             ]
             .into_iter()
             .map(String::from),
@@ -123,5 +150,7 @@ mod tests {
         assert_eq!(opts.preset, Some(ShaderPreset::Mode6CA));
         assert_eq!(opts.timestamp_secs, Some(12.5));
         assert_eq!(opts.split_ratio, Some(0.35));
+        assert_eq!(opts.compare_mode, Some(1));
+        assert_eq!(opts.zoom_index, Some(2));
     }
 }

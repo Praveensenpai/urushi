@@ -119,6 +119,12 @@ fn apply_launch_options(ui: &MainWindow, state: &SharedState, opts: &cli::Launch
     if let Some(ratio) = opts.split_ratio {
         ui.set_split_ratio(clamp_split(ratio));
     }
+    if let Some(mode) = opts.compare_mode {
+        ui.set_compare_mode(mode);
+    }
+    if let Some(zoom) = opts.zoom_index {
+        ui.set_zoom_index(zoom);
+    }
     if let Some(override_mode) = opts.inspector_override {
         ui.set_inspector_override(override_mode);
     }
