@@ -1,4 +1,4 @@
-import { Theme, PillButton, NavPill } from "theme.slint";
+import { Theme, ToolButton, Icons } from "theme.slint";
 
 export component AppHeader inherits Rectangle {
     in-out property <int> active-view;
@@ -12,8 +12,8 @@ export component AppHeader inherits Rectangle {
     callback open-file();
     callback toggle-inspector();
 
-    height: 44px;
-    background: Theme.surface;
+    height: 52px;
+    background: Theme.header;
     border-radius: Theme.radius-card;
     border-width: 1px;
     border-color: Theme.border-subtle;
@@ -29,11 +29,13 @@ export component AppHeader inherits Rectangle {
             width: 26px;
             height: 26px;
             y: (parent.height - self.height) / 2;
-            border-radius: 8px;
-            background: Theme.ink;
+            border-radius: Theme.radius-card;
+            background: Theme.selection;
+            border-width: 1px;
+            border-color: Theme.selection-border;
             Text {
                 text: "漆";
-                color: Theme.canvas;
+                color: Theme.blue;
                 font-size: 13px;
                 font-weight: 700;
                 horizontal-alignment: center;
@@ -47,17 +49,18 @@ export component AppHeader inherits Rectangle {
             font-weight: 600;
             vertical-alignment: center;
         }
-        PillButton {
+        ToolButton {
             label: "Open";
+            icon: Icons.folder;
             y: (parent.height - self.height) / 2;
             clicked => { root.open-file(); }
         }
         if !root.is-narrow && root.has-video: Rectangle {
             height: 28px;
-            max-width: Math.min(280px, root.width / 2 - 320px);
+            max-width: Math.min(280px, root.width / 2 - 355px);
             y: (parent.height - self.height) / 2;
-            border-radius: Theme.radius-pill;
-            background: Theme.surface-elevated;
+            border-radius: Theme.radius-control;
+            background: Theme.header;
             border-width: 1px;
             border-color: Theme.border-subtle;
             HorizontalLayout {
@@ -78,30 +81,45 @@ export component AppHeader inherits Rectangle {
         }
     }
 
+    Rectangle {
+        width: tabs.width + 8px;
+        height: 38px;
+        x: tabs.x - 4px;
+        y: (parent.height - self.height) / 2;
+        border-radius: Theme.radius-card;
+        border-color: Theme.border-subtle;
+        border-width: 1px;
+    }
     tabs := HorizontalLayout {
-        width: 296px;
+        width: 332px;
         height: root.height;
         x: (root.width - self.width) / 2;
         y: 0px;
         spacing: 4px;
         alignment: center;
-        NavPill {
-            width: 96px;
+        ToolButton {
+            width: 108px;
+            tab: true;
             label: "Compare";
+            icon: Icons.compare;
             active: root.active-view == 0;
             y: (parent.height - self.height) / 2;
             clicked => { root.active-view = 0; }
         }
-        NavPill {
-            width: 96px;
+        ToolButton {
+            width: 108px;
+            tab: true;
+            icon: Icons.batch;
             label: root.batch-count > 0 ? "Batch (" + root.batch-count + ")" : "Batch";
             active: root.active-view == 1;
             y: (parent.height - self.height) / 2;
             clicked => { root.active-view = 1; }
         }
-        NavPill {
-            width: 96px;
+        ToolButton {
+            width: 108px;
+            tab: true;
             label: "Preflight";
+            icon: Icons.preflight;
             active: root.active-view == 2;
             y: (parent.height - self.height) / 2;
             clicked => { root.active-view = 2; }
@@ -115,11 +133,12 @@ export component AppHeader inherits Rectangle {
         y: 0px;
         alignment: end;
         spacing: 6px;
-        if root.active-view == 0: NavPill {
+        if root.active-view == 0: ToolButton {
             label: "Inspector";
+            icon: Icons.inspector;
             active: root.show-inspector;
             horizontal-stretch: 0;
-            width: 92px;
+            width: 100px;
             y: (parent.height - self.height) / 2;
             clicked => {
                 root.toggle-inspector();
@@ -127,9 +146,9 @@ export component AppHeader inherits Rectangle {
         }
         if !root.is-narrow: Rectangle {
             height: 28px;
-            max-width: root.width < 1060px ? 194px : 240px;
+            max-width: Math.min(256px, root.width / 2 - 316px);
             y: (parent.height - self.height) / 2;
-            border-radius: Theme.radius-pill;
+            border-radius: Theme.radius-control;
             background: Theme.surface-elevated;
             border-width: 1px;
             border-color: root.preflight-ok ? Theme.border-subtle : Theme.border;
@@ -142,7 +161,7 @@ export component AppHeader inherits Rectangle {
                     height: 6px;
                     y: (parent.height - self.height) / 2;
                     border-radius: 3px;
-                    background: root.preflight-ok ? Theme.ink : Theme.ink-dim;
+                    background: root.preflight-ok ? Theme.teal : Theme.pink;
                 }
                 Text {
                     text: root.preflight-summary;

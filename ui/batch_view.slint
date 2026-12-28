@@ -1,5 +1,5 @@
 import { ScrollView } from "std-widgets.slint";
-import { Theme, PillButton } from "theme.slint";
+import { Theme, ToolButton, Icons, IconTile } from "theme.slint";
 
 export struct BatchRow {
     id: int,
@@ -40,27 +40,33 @@ export component BatchView inherits Rectangle {
         // Header toolbar
         HorizontalLayout {
             spacing: 8px;
+            IconTile { icon: Icons.batch; tint: Theme.violet; fill: Theme.violet-bg; }
             Text {
                 text: "Batch Queue";
                 color: Theme.ink;
-                font-size: 16px;
-                font-weight: 500;
+                font-size: 18px;
+                font-weight: 700;
                 vertical-alignment: center;
                 horizontal-stretch: 1;
             }
-            PillButton {
+            ToolButton {
+                y: (parent.height - self.height) / 2;
                 label: root.skip-if-done ? "Skip if done: ON" : "Skip if done: OFF";
                 active: root.skip-if-done;
                 disabled: root.running;
                 clicked => { root.toggle-skip-done(); }
             }
-            PillButton {
+            ToolButton {
+                y: (parent.height - self.height) / 2;
                 label: "Output Folder";
+                icon: Icons.folder;
                 disabled: root.running;
                 clicked => { root.pick-output-dir(); }
             }
-            PillButton {
-                label: "Add Files";
+            ToolButton {
+                y: (parent.height - self.height) / 2;
+                label: "ADD FILES";
+                icon: Icons.add;
                 primary: true;
                 clicked => { root.add-files(); }
             }
@@ -70,7 +76,7 @@ export component BatchView inherits Rectangle {
         Rectangle {
             height: 34px;
             background: Theme.canvas;
-            border-radius: 10px;
+            border-radius: Theme.radius-card;
             border-width: 1px;
             border-color: Theme.border-subtle;
             HorizontalLayout {
@@ -98,21 +104,25 @@ export component BatchView inherits Rectangle {
         if root.rows.length == 0: Rectangle {
             vertical-stretch: 1;
             background: Theme.canvas;
-            border-radius: 12px;
+            border-radius: Theme.radius-card;
             border-width: 1px;
             border-color: Theme.border-subtle;
             VerticalLayout {
                 alignment: center;
-                spacing: 8px;
+                spacing: 12px;
+                HorizontalLayout {
+                    alignment: center;
+                    IconTile { width: 48px; height: 48px; icon: Icons.layers; tint: Theme.violet; fill: Theme.violet-bg; }
+                }
                 Text {
                     text: "Queue is empty";
                     color: Theme.ink;
-                    font-size: 15px;
+                    font-size: 28px;
                     font-weight: 500;
                     horizontal-alignment: center;
                 }
                 Text {
-                    text: "Add files here or press Add to Batch from the Compare view.";
+                    text: "Choose Add Files or add a video from Compare.";
                     color: Theme.ink-dim;
                     font-size: Theme.font-small;
                     horizontal-alignment: center;
@@ -128,7 +138,7 @@ export component BatchView inherits Rectangle {
                 for row in root.rows: Rectangle {
                     height: 104px;
                     background: Theme.canvas;
-                    border-radius: 12px;
+                    border-radius: Theme.radius-card;
                     border-width: 1px;
                     border-color: Theme.border-subtle;
                     VerticalLayout {
@@ -154,7 +164,7 @@ export component BatchView inherits Rectangle {
                             }
                             Rectangle {
                                 height: 22px;
-                                border-radius: Theme.radius-pill;
+                                border-radius: Theme.radius-control;
                                 background: Theme.surface-elevated;
                                 border-width: 1px;
                                 border-color: row.state == "Done" || row.state == "Encoding" ? Theme.border : Theme.border-subtle;
@@ -163,20 +173,21 @@ export component BatchView inherits Rectangle {
                                     padding-right: 10px;
                                     Text {
                                         text: row.state;
-                                        color: Theme.ink;
+                                        color: row.state == "Done" ? Theme.teal : row.state == "Failed" ? Theme.pink : Theme.ink;
                                         font-size: Theme.font-label;
                                         font-weight: 600;
                                         vertical-alignment: center;
                                     }
                                 }
                             }
-                            if row.state == "Failed" || row.state == "Cancelled": PillButton {
+                            if row.state == "Failed" || row.state == "Cancelled": ToolButton {
                                 label: "Retry";
+                                icon: Icons.refresh;
                                 height: 24px;
                                 disabled: root.running;
                                 clicked => { root.retry-row(row.id); }
                             }
-                            PillButton {
+                            ToolButton {
                                 label: "Remove";
                                 height: 24px;
                                 disabled: root.running;
@@ -195,7 +206,7 @@ export component BatchView inherits Rectangle {
                                 width: parent.width * Math.max(0.0, Math.min(1.0, row.progress));
                                 height: parent.height;
                                 border-radius: 2px;
-                                background: Theme.ink;
+                                background: row.state == "Done" ? Theme.teal : Theme.blue;
                             }
                         }
 
@@ -223,12 +234,16 @@ export component BatchView inherits Rectangle {
                 vertical-alignment: center;
                 horizontal-stretch: 1;
             }
-            if root.running: PillButton {
+            if root.running: ToolButton {
+                y: (parent.height - self.height) / 2;
                 label: "Stop Batch";
+                icon: Icons.stop;
                 clicked => { root.cancel-batch(); }
             }
-            if !root.running: PillButton {
-                label: "Start Batch";
+            if !root.running: ToolButton {
+                y: (parent.height - self.height) / 2;
+                label: "START BATCH";
+                icon: Icons.play;
                 primary: true;
                 disabled: !root.can-start;
                 clicked => { root.start-batch(); }

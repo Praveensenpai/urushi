@@ -1,5 +1,5 @@
 import { AppHeader } from "header.slint";
-import { Theme, PillButton } from "theme.slint";
+import { Theme, ToolButton, Icons } from "theme.slint";
 import { CompareView } from "compare_view.slint";
 import { Inspector, ShaderItem } from "inspector.slint";
 import { BatchView, BatchRow } from "batch_view.slint";
@@ -154,6 +154,8 @@ export component MainWindow inherits Window {
 
                     if root.sample-status != "": Rectangle {
                         height: 44px;
+                        border-width: 1px;
+                        border-color: Theme.border;
                         background: Theme.surface;
                         border-radius: Theme.radius-card;
                         HorizontalLayout {
@@ -176,10 +178,10 @@ export component MainWindow inherits Window {
                                 Rectangle {
                                     x: 0px;
                                     width: parent.width * root.sample-fraction;
-                                    background: Theme.ink;
+                                    background: Theme.blue;
                                 }
                             }
-                            if !root.sample-running: PillButton {
+                            if !root.sample-running: ToolButton {
                                 label: "Dismiss";
                                 y: (parent.height - self.height) / 2;
                                 clicked => { root.sample-status = ""; }
@@ -205,7 +207,7 @@ export component MainWindow inherits Window {
 
                     // Bottom timeline strip (50px)
                     Rectangle {
-                        height: 50px;
+                        height: 52px;
                         background: Theme.surface;
                         border-radius: Theme.radius-card;
                         border-width: 1px;
@@ -218,7 +220,8 @@ export component MainWindow inherits Window {
 
                             Text {
                                 text: root.timestamp-label;
-                                color: Theme.ink;
+                                color: Theme.blue;
+                                font-family: "monospace";
                                 font-size: Theme.font-small;
                                 font-weight: 500;
                                 vertical-alignment: center;
@@ -243,7 +246,7 @@ export component MainWindow inherits Window {
                                         width: parent.width * Math.max(0.0, Math.min(1.0, root.timeline-fraction));
                                         height: parent.height;
                                         border-radius: 2px;
-                                        background: Theme.ink;
+                                        background: Theme.blue;
                                     }
                                 }
                                 Rectangle {
@@ -252,7 +255,7 @@ export component MainWindow inherits Window {
                                     width: 12px;
                                     height: 12px;
                                     border-radius: 6px;
-                                    background: Theme.ink;
+                                    background: Theme.blue;
                                 }
                                 TouchArea {
                                     mouse-cursor: pointer;
@@ -270,42 +273,44 @@ export component MainWindow inherits Window {
                                 }
                             }
 
-                            if !root.is-narrow: PillButton {
+                            if !root.is-narrow: ToolButton {
                                 label: "-10s";
                                 min-width: 40px;
                                 y: (parent.height - self.height) / 2;
                                 disabled: !root.has-video;
                                 clicked => { root.seek-delta(-10.0); }
                             }
-                            PillButton {
+                            ToolButton {
                                 label: "-1f";
                                 min-width: 36px;
                                 y: (parent.height - self.height) / 2;
                                 disabled: !root.has-video;
                                 clicked => { root.seek-delta(-1.0); }
                             }
-                            PillButton {
+                            ToolButton {
                                 label: "+1f";
                                 min-width: 36px;
                                 y: (parent.height - self.height) / 2;
                                 disabled: !root.has-video;
                                 clicked => { root.seek-delta(1.0); }
                             }
-                            if !root.is-narrow: PillButton {
+                            if !root.is-narrow: ToolButton {
                                 label: "+10s";
                                 min-width: 40px;
                                 y: (parent.height - self.height) / 2;
                                 disabled: !root.has-video;
                                 clicked => { root.seek-delta(10.0); }
                             }
-                            PillButton {
-                                label: root.is-narrow ? "mpv" : "Play in mpv";
+                            ToolButton {
+                                label: "mpv";
+                                icon: Icons.play;
                                 y: (parent.height - self.height) / 2;
                                 disabled: !root.has-video;
                                 clicked => { root.play-mpv(); }
                             }
-                            PillButton {
-                                label: root.sample-running ? "Cancel" : (root.batch-running ? "Batch active" : "Verify 5s");
+                            ToolButton {
+                                label: root.sample-running ? "Cancel" : (root.batch-running ? "Batch active" : "VERIFY 5s");
+                                icon: root.sample-running ? Icons.stop : Icons.verify;
                                 primary: !root.sample-running;
                                 y: (parent.height - self.height) / 2;
                                 disabled: !root.sample-running && (!root.has-frame || !root.preflight-ok || root.batch-running || root.probing);
@@ -317,7 +322,7 @@ export component MainWindow inherits Window {
 
                 if root.show-inspector: Inspector {
                     horizontal-stretch: root.is-narrow ? 1 : 0;
-                    width: root.is-narrow ? parent.width : 304px;
+                    width: root.is-narrow ? parent.width : 316px;
                     preset-index: root.preset-index;
                     shader-stack: root.shader-stack;
                     resolution-index: root.resolution-index;

@@ -10,11 +10,13 @@
 
 </div>
 
-## Showcase
+## Workspace
 
 | Split comparison | Verify 5s | Batch queue | Preflight |
 | :---: | :---: | :---: | :---: |
 | <img src="assets/compare.png" width="220" alt="Compare Mode A HQ" /> | <img src="assets/verify.png" width="220" alt="Sample progress and cancellation" /> | <img src="assets/batch.png" width="220" alt="Batch Queue" /> | <img src="assets/preflight.png" width="220" alt="Preflight Diagnostics" /> |
+
+The centered tabs stay in place as you change views. Blue outlines mark selected options. The Inspector button toggles the side panel and opens a full-width panel on smaller windows.
 
 ## Features
 
@@ -45,7 +47,7 @@ macOS (Apple Silicon):
 brew install ffmpeg-full mpv
 ```
 
-## Quick Start
+## Quick start
 
 [![Download Linux x86_64](https://img.shields.io/badge/Download-Linux_x86__64-303030?style=for-the-badge&logo=linux)](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-x86_64-linux.tar.gz)
 

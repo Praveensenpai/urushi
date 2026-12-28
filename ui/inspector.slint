@@ -1,5 +1,5 @@
 import { ScrollView } from "std-widgets.slint";
-import { Theme, PillButton } from "theme.slint";
+import { Theme, ToolButton, Icons, SectionLabel } from "theme.slint";
 
 export struct ShaderItem {
     name: string,
@@ -25,7 +25,7 @@ export component Inspector inherits Rectangle {
     callback add-to-batch();
 
     in property <bool> sample-running;
-    width: 304px;
+    width: 316px;
     horizontal-stretch: 0;
     background: Theme.surface;
     border-radius: Theme.radius-card;
@@ -38,7 +38,7 @@ export component Inspector inherits Rectangle {
         y: 0px;
         width: parent.width;
         height: parent.height;
-        padding: 11px;
+        padding: 12px;
         spacing: 8px;
 
         ScrollView {
@@ -49,23 +49,18 @@ export component Inspector inherits Rectangle {
                 // Preset selector (HQ Modes 1-6 only)
                 VerticalLayout {
                     spacing: 6px;
-                    Text {
-                        text: "Anime4K HQ";
-                        color: Theme.ink-dim;
-                        font-size: Theme.font-body;
-                        font-weight: 500;
-                    }
+                    SectionLabel { label: "ANIME4K HQ"; icon: Icons.film; tint: Theme.blue; }
                     VerticalLayout {
                         spacing: 5px;
                         HorizontalLayout {
                             spacing: 5px;
-                            PillButton {
+                            ToolButton {
                                 horizontal-stretch: 1;
                                 label: "1 · A HQ";
                                 active: root.preset-index == 0;
                                 clicked => { root.preset-selected(0); }
                             }
-                            PillButton {
+                            ToolButton {
                                 horizontal-stretch: 1;
                                 label: "2 · B HQ";
                                 active: root.preset-index == 1;
@@ -74,13 +69,13 @@ export component Inspector inherits Rectangle {
                         }
                         HorizontalLayout {
                             spacing: 5px;
-                            PillButton {
+                            ToolButton {
                                 horizontal-stretch: 1;
                                 label: "3 · C HQ";
                                 active: root.preset-index == 2;
                                 clicked => { root.preset-selected(2); }
                             }
-                            PillButton {
+                            ToolButton {
                                 horizontal-stretch: 1;
                                 label: "4 · A+A HQ";
                                 active: root.preset-index == 3;
@@ -89,13 +84,13 @@ export component Inspector inherits Rectangle {
                         }
                         HorizontalLayout {
                             spacing: 5px;
-                            PillButton {
+                            ToolButton {
                                 horizontal-stretch: 1;
                                 label: "5 · B+B HQ";
                                 active: root.preset-index == 4;
                                 clicked => { root.preset-selected(4); }
                             }
-                            PillButton {
+                            ToolButton {
                                 horizontal-stretch: 1;
                                 label: "6 · C+A HQ";
                                 active: root.preset-index == 5;
@@ -108,15 +103,10 @@ export component Inspector inherits Rectangle {
                 // Verified shader stack
                 VerticalLayout {
                     spacing: 6px;
-                    Text {
-                        text: "Shader stack";
-                        color: Theme.ink-dim;
-                        font-size: Theme.font-body;
-                        font-weight: 500;
-                    }
+                    SectionLabel { label: "SHADER STACK"; icon: Icons.layers; tint: Theme.violet; }
                     Rectangle {
                         background: Theme.canvas;
-                        border-radius: 12px;
+                        border-radius: Theme.radius-card;
                         border-width: 1px;
                         border-color: Theme.border-subtle;
                         VerticalLayout {
@@ -126,7 +116,7 @@ export component Inspector inherits Rectangle {
                                 spacing: 6px;
                                 Text {
                                     text: item.exists ? "✓" : "✕";
-                                    color: item.exists ? Theme.ink : Theme.ink-dim;
+                                    color: item.exists ? Theme.teal : Theme.pink;
                                     font-size: Theme.font-label;
                                     font-weight: 700;
                                     width: 12px;
@@ -134,7 +124,7 @@ export component Inspector inherits Rectangle {
                                 Text {
                                     text: item.name;
                                     color: item.exists ? Theme.ink-muted : Theme.ink-dim;
-                                    font-size: Theme.font-label;
+                                    font-size: 11px;
                                     overflow: elide;
                                     horizontal-stretch: 1;
                                 }
@@ -146,21 +136,16 @@ export component Inspector inherits Rectangle {
                 // Right comparison slot toggle
                 VerticalLayout {
                     spacing: 6px;
-                    Text {
-                        text: "Compare against";
-                        color: Theme.ink-dim;
-                        font-size: Theme.font-body;
-                        font-weight: 500;
-                    }
+                    SectionLabel { label: "COMPARE AGAINST"; icon: Icons.compare; tint: Theme.teal; }
                     HorizontalLayout {
                         spacing: 6px;
-                        PillButton {
+                        ToolButton {
                             horizontal-stretch: 1;
                             label: "Live Preset";
                             active: !root.right-is-sample;
                             clicked => { root.right-source-toggled(false); }
                         }
-                        PillButton {
+                        ToolButton {
                             horizontal-stretch: 1;
                             label: "Baked Sample";
                             active: root.right-is-sample;
@@ -173,15 +158,10 @@ export component Inspector inherits Rectangle {
                 // Output encode card
                 VerticalLayout {
                     spacing: 8px;
-                    Text {
-                        text: "Output";
-                        color: Theme.ink-dim;
-                        font-size: Theme.font-body;
-                        font-weight: 500;
-                    }
+                    SectionLabel { label: "OUTPUT"; icon: Icons.sliders; tint: Theme.pink; }
                     Rectangle {
                         background: Theme.canvas;
-                        border-radius: 12px;
+                        border-radius: Theme.radius-card;
                         border-width: 1px;
                         border-color: Theme.border-subtle;
                         VerticalLayout {
@@ -212,25 +192,25 @@ export component Inspector inherits Rectangle {
                                 }
                                 HorizontalLayout {
                                     spacing: 4px;
-                                    PillButton {
+                                    ToolButton {
                                         horizontal-stretch: 1;
                                         label: "1080p";
                                         active: root.resolution-index == 0;
                                         clicked => { root.resolution-selected(0); }
                                     }
-                                    PillButton {
+                                    ToolButton {
                                         horizontal-stretch: 1;
                                         label: "1440p";
                                         active: root.resolution-index == 1;
                                         clicked => { root.resolution-selected(1); }
                                     }
-                                    PillButton {
+                                    ToolButton {
                                         horizontal-stretch: 1;
                                         label: "2160p";
                                         active: root.resolution-index == 2;
                                         clicked => { root.resolution-selected(2); }
                                     }
-                                    PillButton {
+                                    ToolButton {
                                         horizontal-stretch: 1;
                                         label: "Source";
                                         active: root.resolution-index == 3;
@@ -248,13 +228,13 @@ export component Inspector inherits Rectangle {
                                 }
                                 HorizontalLayout {
                                     spacing: 6px;
-                                    PillButton {
+                                    ToolButton {
                                         horizontal-stretch: 1;
                                         label: "CRF 14";
                                         active: root.crf-index == 0;
                                         clicked => { root.crf-selected(0); }
                                     }
-                                    PillButton {
+                                    ToolButton {
                                         horizontal-stretch: 1;
                                         label: "CRF 16";
                                         active: root.crf-index == 1;
@@ -316,8 +296,9 @@ export component Inspector inherits Rectangle {
             }
         }
 
-        PillButton {
-            label: "Add to Batch";
+        ToolButton {
+            label: "ADD TO BATCH";
+            icon: Icons.add;
             primary: true;
             disabled: !root.can-bake;
             height: 34px;
