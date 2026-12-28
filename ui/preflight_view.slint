@@ -119,6 +119,12 @@ export component PreflightView inherits Rectangle {
                 for c in root.checks: CheckRow { entry: c; }
                 Rectangle { height: 4px; }
                 SectionLabel { label: "ENCODERS · TWO-FRAME TEST"; icon: Icons.film; tint: Theme.violet; }
+                Text {
+                    text: "Urushi only uses libx265 (10-bit slow). Warnings on hevc_vaapi, hevc_videotoolbox (macOS), or hevc_nvenc (NVIDIA) are optional hardware checks and safe to ignore.";
+                    color: Theme.ink-dim;
+                    font-size: Theme.font-small;
+                    wrap: word-wrap;
+                }
                 for e in root.encoders: CheckRow { entry: e; }
             }
         }
