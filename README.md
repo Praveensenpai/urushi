@@ -15,19 +15,35 @@
 
 The centered tabs stay in place as you change views. Blue outlines mark selected options. The Inspector button toggles the side panel and opens a full-width panel on smaller windows.
 
-### Split comparison
+### Split comparison (Live Preset)
 
-![Split comparison with Original and Estimated size](assets/compare.png)
+![Split comparison with Live Preset Mode A HQ](assets/compare.png)
 
-### Verify 5s
+### Verify 5s result (Original & Estimated size)
 
-![Live Verify 5s encoding progress and cancellation](assets/verify.png)
+![Completed Verify 5s sample showing Original size, Estimated size, and 24-minute estimate](assets/verify.png)
+
+### Verify 5s in progress
+
+![Live Verify 5s encoding progress and Cancel button](assets/verify_progress.png)
+
+### Mode 6 · C+A HQ preset
+
+![Split comparison using Mode 6 C+A HQ shader stack](assets/compare_mode6.png)
+
+### Full-width viewport (Inspector hidden)
+
+![Full-width split comparison with Inspector collapsed](assets/compare_hidden_inspector.png)
+
+### Narrow window (Responsive Inspector)
+
+![Narrow window layout with full-width Inspector and pinned footer](assets/inspector_narrow.png)
 
 ### Batch queue
 
 ![Batch Queue](assets/batch.png)
 
-### Preflight
+### Preflight diagnostics
 
 ![Preflight Diagnostics](assets/preflight.png)
 
