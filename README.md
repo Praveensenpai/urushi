@@ -60,7 +60,7 @@ Install the matching prebuilt binary for Linux x86_64, macOS arm64, or macOS x86
 curl -fsSL https://raw.githubusercontent.com/Praveensenpai/urushi/main/install.sh | bash
 ```
 
-It detects your OS and CPU, verifies the SHA-256 checksum, installs to `~/.local/bin/urushi` (no `sudo` needed), and clears the macOS quarantine flag automatically. Pass `--dir PATH` or `--version vX.Y.Z` to customize.
+It detects your OS and CPU, verifies the SHA-256 checksum, installs to `~/.local/bin/urushi` (no `sudo` needed), and registers the app launcher entry (`~/Applications/Urushi.app` on macOS for Spotlight, `~/.local/share/applications/urushi.desktop` on Linux). Pass `--dir PATH`, `--version vX.Y.Z`, or `--no-app` to customize.
 
 <details>
 <summary>Manual install commands</summary>
