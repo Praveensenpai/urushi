@@ -13,11 +13,23 @@
 
 ## Workspace
 
-| Split comparison | Verify 5s | Batch queue | Preflight |
-| :---: | :---: | :---: | :---: |
-| <img src="assets/compare.png" width="220" alt="Compare Mode A HQ" /> | <img src="assets/verify.png" width="220" alt="Sample progress and cancellation" /> | <img src="assets/batch.png" width="220" alt="Batch Queue" /> | <img src="assets/preflight.png" width="220" alt="Preflight Diagnostics" /> |
-
 The centered tabs stay in place as you change views. Blue outlines mark selected options. The Inspector button toggles the side panel and opens a full-width panel on smaller windows.
+
+### Split comparison
+
+![Split comparison with Original and Estimated size](assets/compare.png)
+
+### Verify 5s
+
+![Live Verify 5s encoding progress and cancellation](assets/verify.png)
+
+### Batch queue
+
+![Batch Queue](assets/batch.png)
+
+### Preflight
+
+![Preflight Diagnostics](assets/preflight.png)
 
 ## Features
 
