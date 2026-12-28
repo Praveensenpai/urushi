@@ -53,7 +53,22 @@ brew install ffmpeg-full mpv
 [![Download macOS arm64](https://img.shields.io/badge/Download-macOS_arm64-303030?style=for-the-badge&logo=apple)](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-macos-arm64.tar.gz)
 [![Download macOS x86_64](https://img.shields.io/badge/Download-macOS_x86__64-303030?style=for-the-badge&logo=apple)](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-macos-x86_64.tar.gz)
 
-Extract the archive and place `urushi` on your PATH. Launch it directly or open a file from the terminal.
+Extract the archive and place `urushi` on your PATH, or install into `~/.local/bin`:
+
+```bash
+# Linux x86_64
+mkdir -p ~/.local/bin && curl -fsSL https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-x86_64-linux.tar.gz | tar -xz -C ~/.local/bin
+
+# macOS arm64 (Apple Silicon)
+mkdir -p ~/.local/bin && curl -fsSL https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-macos-arm64.tar.gz | tar -xz -C ~/.local/bin
+
+# macOS x86_64 (Intel)
+mkdir -p ~/.local/bin && curl -fsSL https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-macos-x86_64.tar.gz | tar -xz -C ~/.local/bin
+```
+
+For `/usr/local/bin` on macOS, use `sudo tar -xz -C /usr/local/bin`. If macOS blocks the unsigned binary, run `xattr -d com.apple.quarantine ~/.local/bin/urushi` (or `/usr/local/bin/urushi`).
+
+Launch it directly or open a file from the terminal.
 
 ```bash
 urushi --file episode.mkv
