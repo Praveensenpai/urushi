@@ -1,4 +1,5 @@
-import { Theme, PillButton, NavPill } from "theme.slint";
+import { AppHeader } from "header.slint";
+import { Theme, PillButton } from "theme.slint";
 import { CompareView } from "compare_view.slint";
 import { Inspector, ShaderItem } from "inspector.slint";
 import { BatchView, BatchRow } from "batch_view.slint";
@@ -10,26 +11,28 @@ export component MainWindow inherits Window {
     title: "Urushi — Anime4K Shader Baker";
     preferred-width: 1280px;
     preferred-height: 760px;
-    min-width: 980px;
+    min-width: 760px;
+    forward-focus: focus-scope;
     min-height: 620px;
     background: Theme.canvas;
 
     // Navigation & global status
     in-out property <int> active-view: 0; // 0=Compare, 1=Batch, 2=Preflight
     in-out property <int> inspector-override: 0; // 0=auto, 1=open, 2=hidden
-    in property <string> active-file-name: "Open Video...";
+    in property <string> active-file-name;
     in property <string> preflight-summary: "Probing...";
     in property <bool> preflight-ok: false;
     in property <bool> probing: false;
     in property <int> batch-count: 0;
 
-    property <bool> is-narrow: root.width < 820px;
+    property <bool> is-narrow: root.width < 1000px;
     property <bool> show-inspector: (root.inspector-override == 0 && !root.is-narrow) || root.inspector-override == 1;
 
     // Compare view state
     in property <image> left-image;
     in property <image> right-image;
     in property <bool> has-frame: false;
+    in property <bool> has-video: false;
     in property <bool> loading-preview: false;
     in property <string> left-label: "Original · bicubic";
     in property <string> right-label: "Mode A HQ · libplacebo";
@@ -43,6 +46,10 @@ export component MainWindow inherits Window {
     in property <string> timestamp-label: "00:00:00.000";
     in-out property <float> timeline-fraction: 0.0;
     in property <bool> sample-running: false;
+    in-out property <string> sample-status;
+    in property <float> sample-fraction;
+    in property <bool> can-start-batch;
+    callback cancel-sample();
 
     // Inspector state
     in property <int> preset-index: 0;
@@ -70,9 +77,6 @@ export component MainWindow inherits Window {
 
     // Callbacks
     callback open-file();
-    callback mode-changed(int);
-    callback zoom-changed(int);
-    callback split-changed(float);
     callback seek-delta(float);
     callback seek-fraction(float);
     callback play-mpv();
@@ -93,20 +97,28 @@ export component MainWindow inherits Window {
 
     focus-scope := FocusScope {
         key-pressed(ev) => {
+            if ev.text == Key.Escape && root.sample-running {
+                root.cancel-sample();
+                return accept;
+            }
+            if root.active-view != 0 || root.compare-mode != 0 { return reject; }
             if ev.text == Key.LeftArrow {
                 root.split-ratio = Math.max(0.02, root.split-ratio - 0.02);
-                root.split-changed(root.split-ratio);
                 return accept;
             }
             if ev.text == Key.RightArrow {
                 root.split-ratio = Math.min(0.98, root.split-ratio + 0.02);
-                root.split-changed(root.split-ratio);
                 return accept;
             }
             if ev.text == " " {
-                root.peek-original = !root.peek-original;
+                root.peek-original = true;
                 return accept;
             }
+            reject
+        }
+
+        key-released(ev) => {
+            if ev.text == " " { root.peek-original = false; return accept; }
             reject
         }
 
@@ -118,146 +130,17 @@ export component MainWindow inherits Window {
             padding: 10px;
             spacing: 10px;
 
-            // Top bar (44px)
-            Rectangle {
-                height: 44px;
-                background: Theme.surface;
-                border-radius: Theme.radius-card;
-                border-width: 1px;
-                border-color: Theme.border-subtle;
-
-                HorizontalLayout {
-                    padding-left: 12px;
-                    padding-right: 12px;
-                    spacing: 10px;
-
-                    // Brand mark + active file pill
-                    HorizontalLayout {
-                        spacing: 8px;
-                        Rectangle {
-                            width: 26px;
-                            height: 26px;
-                            y: (parent.height - self.height) / 2;
-                            border-radius: 8px;
-                            background: Theme.ink;
-                            Text {
-                                text: "漆";
-                                color: Theme.canvas;
-                                font-size: 13px;
-                                font-weight: 700;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                            }
-                        }
-                        Text {
-                            text: "Urushi";
-                            color: Theme.ink;
-                            font-size: 14px;
-                            font-weight: 600;
-                            vertical-alignment: center;
-                        }
-                        if !root.is-narrow: Rectangle {
-                            height: 28px;
-                            max-width: 240px;
-                            y: (parent.height - self.height) / 2;
-                            border-radius: Theme.radius-pill;
-                            background: Theme.surface-elevated;
-                            border-width: 1px;
-                            border-color: Theme.border-subtle;
-                            HorizontalLayout {
-                                padding-left: 12px;
-                                padding-right: 12px;
-                                Text {
-                                    text: root.active-file-name;
-                                    color: Theme.ink-muted;
-                                    font-size: Theme.font-label;
-                                    overflow: elide;
-                                    vertical-alignment: center;
-                                }
-                            }
-                            TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => { root.open-file(); }
-                            }
-                        }
-                    }
-
-                    Rectangle { horizontal-stretch: 1; }
-
-                    // Center view tabs
-                    HorizontalLayout {
-                        spacing: 4px;
-                        alignment: center;
-                        NavPill {
-                            label: "Compare";
-                            active: root.active-view == 0;
-                            y: (parent.height - self.height) / 2;
-                            clicked => { root.active-view = 0; }
-                        }
-                        NavPill {
-                            label: root.batch-count > 0 ? "Batch (" + root.batch-count + ")" : "Batch";
-                            active: root.active-view == 1;
-                            y: (parent.height - self.height) / 2;
-                            clicked => { root.active-view = 1; }
-                        }
-                        NavPill {
-                            label: "Preflight";
-                            active: root.active-view == 2;
-                            y: (parent.height - self.height) / 2;
-                            clicked => { root.active-view = 2; }
-                        }
-                    }
-
-                    Rectangle { horizontal-stretch: 1; }
-
-                    // Right inspector toggle + preflight chip
-                    HorizontalLayout {
-                        horizontal-stretch: 0;
-                        spacing: 6px;
-                        if root.active-view == 0: NavPill {
-                            label: "Inspector";
-                            active: root.show-inspector;
-                            horizontal-stretch: 0;
-                            width: self.preferred-width;
-                            y: (parent.height - self.height) / 2;
-                            clicked => {
-                                root.inspector-override = root.show-inspector ? 2 : 1;
-                            }
-                        }
-                        if !root.is-narrow: Rectangle {
-                            height: 28px;
-                            max-width: 240px;
-                            y: (parent.height - self.height) / 2;
-                            border-radius: Theme.radius-pill;
-                            background: Theme.surface-elevated;
-                            border-width: 1px;
-                            border-color: root.preflight-ok ? Theme.border-subtle : Theme.border;
-                            HorizontalLayout {
-                                padding-left: 11px;
-                                padding-right: 11px;
-                                spacing: 6px;
-                                Rectangle {
-                                    width: 6px;
-                                    height: 6px;
-                                    y: (parent.height - self.height) / 2;
-                                    border-radius: 3px;
-                                    background: root.preflight-ok ? Theme.ink : Theme.ink-dim;
-                                }
-                                Text {
-                                    text: root.preflight-summary;
-                                    color: Theme.ink-muted;
-                                    font-size: Theme.font-label;
-                                    overflow: elide;
-                                    vertical-alignment: center;
-                                }
-                            }
-                            TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => { root.active-view = 2; }
-                            }
-                        }
-                    }
-                }
+            AppHeader {
+                active-view <=> root.active-view;
+                active-file-name: root.active-file-name;
+                has-video: root.has-video;
+                batch-count: root.batch-count;
+                show-inspector: root.show-inspector;
+                is-narrow: root.is-narrow;
+                preflight-ok: root.preflight-ok;
+                preflight-summary: root.preflight-summary;
+                open-file => { root.open-file(); }
+                toggle-inspector => { root.inspector-override = root.show-inspector ? 2 : 1; }
             }
 
             // Main content area
@@ -269,11 +152,46 @@ export component MainWindow inherits Window {
                     horizontal-stretch: 1;
                     spacing: 10px;
 
+                    if root.sample-status != "": Rectangle {
+                        height: 44px;
+                        background: Theme.surface;
+                        border-radius: Theme.radius-card;
+                        HorizontalLayout {
+                            padding-left: 16px;
+                            padding-right: 12px;
+                            spacing: 16px;
+                            Text {
+                                text: root.sample-status;
+                                color: Theme.ink;
+                                font-size: Theme.font-small;
+                                vertical-alignment: center;
+                                overflow: elide;
+                                horizontal-stretch: 1;
+                            }
+                            if root.sample-running: Rectangle {
+                                width: 160px;
+                                height: 4px;
+                                y: (parent.height - self.height) / 2;
+                                background: Theme.surface-elevated;
+                                Rectangle {
+                                    x: 0px;
+                                    width: parent.width * root.sample-fraction;
+                                    background: Theme.ink;
+                                }
+                            }
+                            if !root.sample-running: PillButton {
+                                label: "Dismiss";
+                                y: (parent.height - self.height) / 2;
+                                clicked => { root.sample-status = ""; }
+                            }
+                        }
+                    }
                     CompareView {
                         vertical-stretch: 1;
                         left-image: root.left-image;
                         right-image: root.right-image;
                         has-frame: root.has-frame;
+                        has-video: root.has-video;
                         loading-preview: root.loading-preview;
                         left-label: root.left-label;
                         right-label: root.right-label;
@@ -283,9 +201,6 @@ export component MainWindow inherits Window {
                         zoom-index <=> root.zoom-index;
                         peek-original <=> root.peek-original;
                         open-file => { root.open-file(); }
-                        mode-changed(m) => { root.mode-changed(m); }
-                        zoom-changed(z) => { root.zoom-changed(z); }
-                        split-changed(s) => { root.split-changed(s); }
                     }
 
                     // Bottom timeline strip (50px)
@@ -341,8 +256,14 @@ export component MainWindow inherits Window {
                                 }
                                 TouchArea {
                                     mouse-cursor: pointer;
-                                    clicked => {
-                                        if scrub.width > 1px {
+                                    enabled: root.has-video;
+                                    pointer-event(ev) => {
+                                        if ev.kind == PointerEventKind.down && scrub.width > 1px {
+                                            root.seek-fraction(Math.max(0.0, Math.min(1.0, self.mouse-x / scrub.width)));
+                                        }
+                                    }
+                                    moved => {
+                                        if self.pressed && scrub.width > 1px {
                                             root.seek-fraction(Math.max(0.0, Math.min(1.0, self.mouse-x / scrub.width)));
                                         }
                                     }
@@ -353,41 +274,42 @@ export component MainWindow inherits Window {
                                 label: "-10s";
                                 min-width: 40px;
                                 y: (parent.height - self.height) / 2;
-                                disabled: !root.has-frame;
+                                disabled: !root.has-video;
                                 clicked => { root.seek-delta(-10.0); }
                             }
                             PillButton {
                                 label: "-1f";
                                 min-width: 36px;
                                 y: (parent.height - self.height) / 2;
-                                disabled: !root.has-frame;
-                                clicked => { root.seek-delta(-0.042); }
+                                disabled: !root.has-video;
+                                clicked => { root.seek-delta(-1.0); }
                             }
                             PillButton {
                                 label: "+1f";
                                 min-width: 36px;
                                 y: (parent.height - self.height) / 2;
-                                disabled: !root.has-frame;
-                                clicked => { root.seek-delta(0.042); }
+                                disabled: !root.has-video;
+                                clicked => { root.seek-delta(1.0); }
                             }
                             if !root.is-narrow: PillButton {
                                 label: "+10s";
                                 min-width: 40px;
                                 y: (parent.height - self.height) / 2;
-                                disabled: !root.has-frame;
+                                disabled: !root.has-video;
                                 clicked => { root.seek-delta(10.0); }
                             }
                             PillButton {
                                 label: root.is-narrow ? "mpv" : "Play in mpv";
                                 y: (parent.height - self.height) / 2;
-                                disabled: !root.has-frame;
+                                disabled: !root.has-video;
                                 clicked => { root.play-mpv(); }
                             }
                             PillButton {
-                                label: root.sample-running ? "Encoding..." : (root.is-narrow ? "5s" : "Verify 5s");
+                                label: root.sample-running ? "Cancel" : (root.batch-running ? "Batch active" : "Verify 5s");
+                                primary: !root.sample-running;
                                 y: (parent.height - self.height) / 2;
-                                disabled: !root.has-frame || root.sample-running || !root.preflight-ok;
-                                clicked => { root.verify-sample(5); }
+                                disabled: !root.sample-running && (!root.has-frame || !root.preflight-ok || root.batch-running || root.probing);
+                                clicked => { if root.sample-running { root.cancel-sample(); } else { root.verify-sample(5); } }
                             }
                         }
                     }
@@ -395,12 +317,13 @@ export component MainWindow inherits Window {
 
                 if root.show-inspector: Inspector {
                     horizontal-stretch: root.is-narrow ? 1 : 0;
-                    width: root.is-narrow ? parent.width : 288px;
+                    width: root.is-narrow ? parent.width : 304px;
                     preset-index: root.preset-index;
                     shader-stack: root.shader-stack;
                     resolution-index: root.resolution-index;
                     crf-index: root.crf-index;
                     has-sample: root.has-sample;
+                    sample-running: root.sample-running;
                     right-is-sample: root.right-is-sample;
                     sample-summary: root.sample-summary;
                     proj-size-label: root.proj-size-label;
@@ -418,6 +341,7 @@ export component MainWindow inherits Window {
                 vertical-stretch: 1;
                 rows: root.batch-rows;
                 running: root.batch-running;
+                can-start: root.can-start-batch;
                 skip-if-done: root.skip-if-done;
                 output-template: root.output-template;
                 output-dir-label: root.output-dir-label;

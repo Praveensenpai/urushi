@@ -18,9 +18,26 @@ pub struct MediaInfo {
     pub subtitle_streams: usize,
 }
 
+impl MediaInfo {
+    pub fn frame_timestamp(&self, target: f64) -> f64 {
+        if self.estimated_frames == 0 {
+            return target.max(0.0);
+        }
+        let last = self.estimated_frames.saturating_sub(1) as f64;
+        (target * self.fps).round().clamp(0.0, last) / self.fps
+    }
+}
+
 /// Probes container dimensions, duration, fps, and stream counts.
 pub async fn probe_media(path: &Path) -> Result<MediaInfo, AppError> {
+    tokio::time::timeout(std::time::Duration::from_secs(30), read_media(path))
+        .await
+        .map_err(|_| AppError::Verify("ffprobe timed out after 30s".into()))?
+}
+
+async fn read_media(path: &Path) -> Result<MediaInfo, AppError> {
     let out = Command::new("ffprobe")
+        .kill_on_drop(true)
         .args([
             "-v",
             "error",
@@ -70,24 +87,18 @@ fn parse_media_json(json: &Value) -> Result<MediaInfo, AppError> {
 
     let fps = video
         .get("avg_frame_rate")
-        .or_else(|| video.get("r_frame_rate"))
         .and_then(Value::as_str)
         .and_then(parse_ratio)
+        .or_else(|| {
+            video
+                .get("r_frame_rate")
+                .and_then(Value::as_str)
+                .and_then(parse_ratio)
+        })
         .unwrap_or(23.976);
 
-    let duration_secs = json
-        .get("format")
-        .and_then(|f| f.get("duration"))
-        .and_then(Value::as_str)
-        .and_then(|d| d.parse::<f64>().ok())
-        .unwrap_or(0.0);
-
-    let estimated_frames = if duration_secs > 0.0 && fps > 0.0 {
-        (duration_secs * fps).round() as u64
-    } else {
-        0
-    };
-
+    let duration_secs = video_duration(video, json);
+    let estimated_frames = (duration_secs * fps).round() as u64;
     let audio_streams = streams
         .iter()
         .filter(|s| s.get("codec_type").and_then(Value::as_str) == Some("audio"))
@@ -107,6 +118,20 @@ fn parse_media_json(json: &Value) -> Result<MediaInfo, AppError> {
         audio_streams,
         subtitle_streams,
     })
+}
+
+fn video_duration(video: &Value, json: &Value) -> f64 {
+    video["duration"]
+        .as_str()
+        .and_then(|s| s.parse().ok())
+        .or_else(|| {
+            video["tags"]["DURATION"]
+                .as_str()
+                .and_then(crate::domain::format::parse_ffmpeg_time)
+        })
+        .filter(|duration| duration.is_finite() && *duration > 0.0)
+        .or_else(|| json["format"]["duration"].as_str()?.parse().ok())
+        .unwrap_or(0.0)
 }
 
 /// Verifies an encoded `.part.mkv` matches source duration and stream counts.
@@ -141,7 +166,11 @@ fn parse_ratio(raw: &str) -> Option<f64> {
     let (num, den) = raw.split_once('/')?;
     let n: f64 = num.parse().ok()?;
     let d: f64 = den.parse().ok()?;
-    if d <= 0.0 { None } else { Some(n / d) }
+    if d <= 0.0 || n <= 0.0 || !(n / d).is_finite() {
+        None
+    } else {
+        Some(n / d)
+    }
 }
 
 #[cfg(test)]
@@ -153,5 +182,18 @@ mod tests {
         let fps = parse_ratio("24000/1001").expect("valid ratio");
         assert!((fps - 23.976).abs() < 0.01);
         assert_eq!(parse_ratio("24/0"), None);
+        assert_eq!(parse_ratio("0/1"), None);
+    }
+
+    #[test]
+    fn steps_at_source_rate_and_stops_before_eof() {
+        let media = super::parse_media_json(&serde_json::json!({
+            "streams": [{"codec_type":"video", "tags":{"DURATION":"00:00:12.000"}, "avg_frame_rate":"0/0", "r_frame_rate":"30/1"}],
+            "format": {"duration":"12.037"}
+        }))
+        .expect("test video");
+        assert_eq!(media.frame_timestamp(2.0 + 1.0 / 30.0), 61.0 / 30.0);
+        assert_eq!(media.frame_timestamp(12.004), 359.0 / 30.0);
+        assert_eq!(media.frame_timestamp(-1.0), 0.0);
     }
 }

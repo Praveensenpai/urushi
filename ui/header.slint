@@ -1,0 +1,161 @@
+import { Theme, PillButton, NavPill } from "theme.slint";
+
+export component AppHeader inherits Rectangle {
+    in-out property <int> active-view;
+    in property <string> active-file-name;
+    in property <bool> has-video;
+    in property <int> batch-count;
+    in property <bool> show-inspector;
+    in property <bool> is-narrow;
+    in property <bool> preflight-ok;
+    in property <string> preflight-summary;
+    callback open-file();
+    callback toggle-inspector();
+
+    height: 44px;
+    background: Theme.surface;
+    border-radius: Theme.radius-card;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+
+    HorizontalLayout {
+        x: 12px;
+        y: 0px;
+        width: (root.width - tabs.width) / 2 - 20px;
+        height: root.height;
+        alignment: start;
+        spacing: 8px;
+        Rectangle {
+            width: 26px;
+            height: 26px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 8px;
+            background: Theme.ink;
+            Text {
+                text: "漆";
+                color: Theme.canvas;
+                font-size: 13px;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+        Text {
+            text: "Urushi";
+            color: Theme.ink;
+            font-size: 14px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+        PillButton {
+            label: "Open";
+            y: (parent.height - self.height) / 2;
+            clicked => { root.open-file(); }
+        }
+        if !root.is-narrow && root.has-video: Rectangle {
+            height: 28px;
+            max-width: Math.min(280px, root.width / 2 - 320px);
+            y: (parent.height - self.height) / 2;
+            border-radius: Theme.radius-pill;
+            background: Theme.surface-elevated;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                Text {
+                    text: root.active-file-name;
+                    color: Theme.ink-muted;
+                    font-size: Theme.font-label;
+                    overflow: elide;
+                    vertical-alignment: center;
+                }
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.open-file(); }
+            }
+        }
+    }
+
+    tabs := HorizontalLayout {
+        width: 296px;
+        height: root.height;
+        x: (root.width - self.width) / 2;
+        y: 0px;
+        spacing: 4px;
+        alignment: center;
+        NavPill {
+            width: 96px;
+            label: "Compare";
+            active: root.active-view == 0;
+            y: (parent.height - self.height) / 2;
+            clicked => { root.active-view = 0; }
+        }
+        NavPill {
+            width: 96px;
+            label: root.batch-count > 0 ? "Batch (" + root.batch-count + ")" : "Batch";
+            active: root.active-view == 1;
+            y: (parent.height - self.height) / 2;
+            clicked => { root.active-view = 1; }
+        }
+        NavPill {
+            width: 96px;
+            label: "Preflight";
+            active: root.active-view == 2;
+            y: (parent.height - self.height) / 2;
+            clicked => { root.active-view = 2; }
+        }
+    }
+
+    HorizontalLayout {
+        width: (root.width - tabs.width) / 2 - 20px;
+        height: root.height;
+        x: root.width - self.width - 12px;
+        y: 0px;
+        alignment: end;
+        spacing: 6px;
+        if root.active-view == 0: NavPill {
+            label: "Inspector";
+            active: root.show-inspector;
+            horizontal-stretch: 0;
+            width: 92px;
+            y: (parent.height - self.height) / 2;
+            clicked => {
+                root.toggle-inspector();
+            }
+        }
+        if !root.is-narrow: Rectangle {
+            height: 28px;
+            max-width: root.width < 1060px ? 194px : 240px;
+            y: (parent.height - self.height) / 2;
+            border-radius: Theme.radius-pill;
+            background: Theme.surface-elevated;
+            border-width: 1px;
+            border-color: root.preflight-ok ? Theme.border-subtle : Theme.border;
+            HorizontalLayout {
+                padding-left: 11px;
+                padding-right: 11px;
+                spacing: 6px;
+                Rectangle {
+                    width: 6px;
+                    height: 6px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 3px;
+                    background: root.preflight-ok ? Theme.ink : Theme.ink-dim;
+                }
+                Text {
+                    text: root.preflight-summary;
+                    color: Theme.ink-muted;
+                    font-size: Theme.font-label;
+                    overflow: elide;
+                    vertical-alignment: center;
+                }
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.active-view = 2; }
+            }
+        }
+    }
+}

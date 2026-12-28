@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::process::Stdio;
 
-use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader};
 use tokio::process::Command;
 use tokio::sync::{mpsc, watch};
 
@@ -16,85 +16,86 @@ pub async fn run_ffmpeg_with_progress(
     progress_tx: mpsc::Sender<JobProgress>,
     mut cancel_rx: watch::Receiver<bool>,
 ) -> Result<(), AppError> {
-    let mut child = spawn_ffmpeg(args)?;
-    let stdout = child.stdout.take().ok_or_else(|| AppError::ProcessFailed {
-        tool: "ffmpeg".to_string(),
-        code: None,
-        stderr: "missing stdout pipe".to_string(),
-    })?;
-    let stderr = child.stderr.take();
+    let mut child = Command::new("ffmpeg")
+        .args(args)
+        .kill_on_drop(true)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|source| AppError::ProcessSpawn {
+            tool: "ffmpeg".into(),
+            source,
+        })?;
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| AppError::InvalidOutput("missing stdout".into()))?;
+    let stderr = child
+        .stderr
+        .take()
+        .ok_or_else(|| AppError::InvalidOutput("missing stderr".into()))?;
+
+    // Drain both pipes while the process runs. Either pipe can fill before exit.
+    let result = tokio::select! {
+        biased;
+        _ = cancel_rx.wait_for(|stop| *stop) => Err(AppError::Cancelled),
+        result = async {
+            tokio::try_join!(
+                child.wait(),
+                stream_progress(stdout, total_frames, progress_tx),
+                stderr_tail(stderr),
+            )
+        } => result.map_err(AppError::Io),
+    };
+    let (status, (), stderr) = match result {
+        Ok(output) => output,
+        Err(err) => {
+            let _ = child.kill().await;
+            return Err(err);
+        }
+    };
+    if !status.success() {
+        return Err(AppError::ProcessFailed {
+            tool: "ffmpeg".into(),
+            code: status.code(),
+            stderr,
+        });
+    }
+    Ok(())
+}
+
+async fn stream_progress(
+    stdout: impl AsyncRead + Unpin,
+    total_frames: u64,
+    tx: mpsc::Sender<JobProgress>,
+) -> std::io::Result<()> {
     let mut lines = BufReader::new(stdout).lines();
     let mut current = JobProgress {
         total_frames,
         ..JobProgress::default()
     };
+    while let Some(line) = lines.next_line().await? {
+        if apply_progress_line(&mut current, &line) {
+            let _ = tx.try_send(current.clone());
+        }
+    }
+    Ok(())
+}
 
+async fn stderr_tail(mut pipe: impl AsyncRead + Unpin) -> std::io::Result<String> {
+    const LIMIT: usize = 8192;
+    let mut tail = Vec::with_capacity(LIMIT * 2);
+    let mut buffer = [0; LIMIT];
     loop {
-        tokio::select! {
-            changed = cancel_rx.changed() => {
-                if changed.is_ok() && *cancel_rx.borrow() {
-                    let _ = child.kill().await;
-                    return Err(AppError::Cancelled);
-                }
-            }
-            line = lines.next_line() => match line {
-                Ok(Some(text)) => {
-                    if apply_progress_line(&mut current, &text) {
-                        let _ = progress_tx.try_send(current.clone());
-                    }
-                }
-                Ok(None) => break,
-                Err(err) => {
-                    let _ = child.kill().await;
-                    return Err(AppError::Io(err));
-                }
-            }
+        let n = pipe.read(&mut buffer).await?;
+        if n == 0 {
+            break;
         }
+        tail.extend_from_slice(&buffer[..n]);
+        tail.drain(..tail.len().saturating_sub(LIMIT));
     }
-
-    finalize_child(child, stderr).await
-}
-
-fn spawn_ffmpeg(args: &[String]) -> Result<tokio::process::Child, AppError> {
-    Command::new("ffmpeg")
-        .args(args)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|source| AppError::ProcessSpawn {
-            tool: "ffmpeg".to_string(),
-            source,
-        })
-}
-
-async fn finalize_child(
-    mut child: tokio::process::Child,
-    stderr: Option<tokio::process::ChildStderr>,
-) -> Result<(), AppError> {
-    let status = child.wait().await?;
-    if status.success() {
-        return Ok(());
-    }
-    Err(AppError::ProcessFailed {
-        tool: "ffmpeg".to_string(),
-        code: status.code(),
-        stderr: read_stderr_tail(stderr).await,
-    })
-}
-
-async fn read_stderr_tail(stderr: Option<tokio::process::ChildStderr>) -> String {
-    let Some(pipe) = stderr else {
-        return String::new();
-    };
-    let mut lines = BufReader::new(pipe).lines();
-    let mut tail = Vec::new();
-    while let Ok(Some(line)) = lines.next_line().await {
-        tail.push(line);
-        if tail.len() > 20 {
-            tail.remove(0);
-        }
-    }
-    tail.join("\n")
+    Ok(String::from_utf8_lossy(&tail).trim().to_owned())
 }
 
 /// Parses one `-progress pipe:1` key=value line; returns true on block end.
@@ -160,5 +161,16 @@ mod tests {
         assert!((p.fps - 3.5).abs() < 0.01);
         assert_eq!(p.out_size_bytes, 1_048_576);
         assert!((p.out_time_secs - 1.75).abs() < 0.001);
+    }
+
+    #[tokio::test]
+    async fn noisy_stderr_keeps_only_the_tail() {
+        let mut data = vec![0xff; 500_000];
+        data.extend_from_slice(b"final error");
+        let tail = super::stderr_tail(data.as_slice())
+            .await
+            .expect("read stderr");
+        assert!(tail.ends_with("final error"));
+        assert_eq!(tail.chars().count(), 8192);
     }
 }

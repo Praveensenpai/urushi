@@ -32,7 +32,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let ui = MainWindow::new().map_err(|err| AppError::InvalidOutput(err.to_string()))?;
     let state = Arc::new(Mutex::new(AppState::new(runtime.handle().clone())));
     bind_and_start(&ui, &state, opts);
-    ui.run()
-        .map_err(|err| AppError::InvalidOutput(err.to_string()))?;
+    let result = ui.run();
+    drop(runtime);
+    let sample = service::sample_verify::sample_path();
+    for path in [domain::config::EncodeConfig::part_path(&sample), sample] {
+        if path.is_file() {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+    result.map_err(|err| AppError::InvalidOutput(err.to_string()))?;
     Ok(())
 }

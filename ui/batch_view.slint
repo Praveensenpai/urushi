@@ -13,6 +13,7 @@ export struct BatchRow {
 
 export component BatchView inherits Rectangle {
     in property <[BatchRow]> rows;
+    in property <bool> can-start;
     in property <bool> running: false;
     in property <bool> skip-if-done: true;
     in property <string> output-template: "{name}.urushi.mkv";
@@ -50,10 +51,12 @@ export component BatchView inherits Rectangle {
             PillButton {
                 label: root.skip-if-done ? "Skip if done: ON" : "Skip if done: OFF";
                 active: root.skip-if-done;
+                disabled: root.running;
                 clicked => { root.toggle-skip-done(); }
             }
             PillButton {
                 label: "Output Folder";
+                disabled: root.running;
                 clicked => { root.pick-output-dir(); }
             }
             PillButton {
@@ -121,14 +124,16 @@ export component BatchView inherits Rectangle {
             vertical-stretch: 1;
             VerticalLayout {
                 spacing: 8px;
+                alignment: start;
                 for row in root.rows: Rectangle {
+                    height: 104px;
                     background: Theme.canvas;
                     border-radius: 12px;
                     border-width: 1px;
                     border-color: Theme.border-subtle;
                     VerticalLayout {
                         padding: 12px;
-                        spacing: 6px;
+                        spacing: 8px;
                         HorizontalLayout {
                             spacing: 8px;
                             VerticalLayout {
@@ -159,7 +164,7 @@ export component BatchView inherits Rectangle {
                                     Text {
                                         text: row.state;
                                         color: Theme.ink;
-                                        font-size: 10px;
+                                        font-size: Theme.font-label;
                                         font-weight: 600;
                                         vertical-alignment: center;
                                     }
@@ -168,11 +173,13 @@ export component BatchView inherits Rectangle {
                             if row.state == "Failed" || row.state == "Cancelled": PillButton {
                                 label: "Retry";
                                 height: 24px;
+                                disabled: root.running;
                                 clicked => { root.retry-row(row.id); }
                             }
                             PillButton {
                                 label: "Remove";
                                 height: 24px;
+                                disabled: root.running;
                                 clicked => { root.remove-row(row.id); }
                             }
                         }
@@ -223,7 +230,7 @@ export component BatchView inherits Rectangle {
             if !root.running: PillButton {
                 label: "Start Batch";
                 primary: true;
-                disabled: root.rows.length == 0;
+                disabled: !root.can-start;
                 clicked => { root.start-batch(); }
             }
         }

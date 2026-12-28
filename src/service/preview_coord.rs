@@ -93,7 +93,9 @@ impl PreviewCoordinator {
                 return Ok(hit);
             }
         }
-        let frame = render_frame(req).await?;
+        let frame = tokio::time::timeout(std::time::Duration::from_secs(45), render_frame(req))
+            .await
+            .map_err(|_| AppError::FrameDecode("preview timed out after 45s".into()))??;
         if let Some(key) = req.cache_key() {
             let mut cache = self.cache.lock().await;
             cache.insert(key, frame.clone());

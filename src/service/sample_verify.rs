@@ -34,19 +34,11 @@ pub async fn run_sample_verify(
     let cache = shader_cache_dir();
     let filter = EncodeConfig::libplacebo_filter(dims, &bundle, Some(&cache), "yuv420p10le");
 
-    let sample_dir = dirs::cache_dir()
-        .unwrap_or_else(std::env::temp_dir)
-        .join("urushi")
-        .join("samples");
-    tokio::fs::create_dir_all(&sample_dir).await?;
-    let sample_path = sample_dir.join(format!(
-        "sample_m{}_crf{}_{}s.mkv",
-        req.config.preset.index() + 1,
-        req.config.crf.value(),
-        req.duration_secs
-    ));
+    let sample_path = sample_path();
+    if let Some(parent) = sample_path.parent() {
+        tokio::fs::create_dir_all(parent).await?;
+    }
     let part_path = EncodeConfig::part_path(&sample_path);
-
     let args = req.config.build_encode_args(&EncodeRequest {
         input: req.input,
         output: &part_path,
@@ -61,23 +53,32 @@ pub async fn run_sample_verify(
         cleanup_part_file(&part_path).await;
         return Err(err);
     }
-
     let wall_secs = started.elapsed().as_secs_f64();
+    let measured = probe_media(&part_path).await;
+    let media = match measured {
+        Ok(media) => media,
+        Err(err) => {
+            cleanup_part_file(&part_path).await;
+            return Err(err);
+        }
+    };
     let meta = tokio::fs::metadata(&part_path).await?;
     tokio::fs::rename(&part_path, &sample_path).await?;
-
-    let actual_duration_secs = probe_media(&sample_path)
-        .await
-        .map(|m| m.duration_secs)
-        .unwrap_or_else(|_| f64::from(req.duration_secs));
-
     Ok(SampleEstimate::from_measurement(SampleMeasurement {
         start_secs: req.start_secs,
         requested_secs: req.duration_secs,
-        actual_duration_secs,
+        actual_duration_secs: media.duration_secs,
         wall_secs,
         output_bytes: meta.len(),
         source_fps: req.media.fps,
         sample_path,
     }))
+}
+
+pub fn sample_path() -> std::path::PathBuf {
+    let sample_dir = dirs::cache_dir()
+        .unwrap_or_else(std::env::temp_dir)
+        .join("urushi")
+        .join("samples");
+    sample_dir.join(format!("sample_{}.mkv", std::process::id()))
 }

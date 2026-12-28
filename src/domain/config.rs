@@ -173,21 +173,24 @@ impl EncodeConfig {
 
     /// Builds ffmpeg arguments for a full encode or bounded frame-accurate sample encode.
     pub fn build_encode_args(&self, req: &EncodeRequest<'_>) -> Vec<String> {
-        let mut args = vec!["-hide_banner".to_string(), "-y".to_string()];
+        let mut args = vec![
+            "-hide_banner".into(),
+            "-loglevel".into(),
+            "error".into(),
+            "-y".into(),
+        ];
         if let Some((start_secs, duration_secs)) = req.sample_window {
-            let fast_seek = (start_secs - 10.0).max(0.0);
-            let accurate_seek = (start_secs - fast_seek).max(0.0);
+            // Accurate input seeking avoids running the shaders over the lead-in.
+            // Trim copied streams at zero so keyframe preroll stays out of the sample.
             args.extend([
                 "-ss".to_string(),
-                format!("{fast_seek:.3}"),
+                format!("{start_secs:.6}"),
                 "-i".to_string(),
                 req.input.to_string_lossy().into_owned(),
                 "-ss".to_string(),
-                format!("{accurate_seek:.3}"),
+                "0".to_string(),
                 "-t".to_string(),
                 duration_secs.to_string(),
-                "-avoid_negative_ts".to_string(),
-                "make_zero".to_string(),
             ]);
         } else {
             args.extend(["-i".to_string(), req.input.to_string_lossy().into_owned()]);
@@ -303,12 +306,9 @@ mod tests {
         assert_eq!(ss_positions.len(), 2);
         assert!(ss_positions[0] < input_idx);
         assert!(ss_positions[1] > input_idx);
-        assert_eq!(args[ss_positions[0] + 1], "139.172");
-        assert_eq!(args[ss_positions[1] + 1], "10.000");
-        assert!(
-            args.windows(2)
-                .any(|w| w == ["-avoid_negative_ts", "make_zero"])
-        );
+        assert_eq!(args[ss_positions[0] + 1], "149.172000");
+        assert_eq!(args[ss_positions[1] + 1], "0");
+        assert!(args.windows(2).any(|pair| pair == ["-t", "5"]));
     }
 
     #[test]

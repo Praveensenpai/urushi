@@ -90,7 +90,7 @@ pub struct SampleEstimate {
 
 impl SampleEstimate {
     pub fn from_measurement(m: SampleMeasurement) -> Self {
-        let dur = if m.actual_duration_secs > 0.5 {
+        let dur = if m.actual_duration_secs > 0.0 {
             m.actual_duration_secs
         } else {
             f64::from(m.requested_secs.max(1))
@@ -116,7 +116,12 @@ impl SampleEstimate {
     }
 
     pub fn covers_timestamp(&self, ts_secs: f64) -> bool {
-        ts_secs + 0.05 >= self.start_secs && ts_secs <= self.start_secs + self.actual_duration_secs
+        ts_secs >= self.start_secs
+            && ts_secs
+                < self.start_secs
+                    + self
+                        .actual_duration_secs
+                        .min(f64::from(self.requested_secs))
     }
 }
 
@@ -161,7 +166,8 @@ mod tests {
             sample_path: PathBuf::from("/tmp/sample.mkv"),
         });
         assert!(est.covers_timestamp(12.0));
-        assert!(est.covers_timestamp(17.5));
+        assert!(est.covers_timestamp(16.95));
+        assert!(!est.covers_timestamp(17.0));
         assert!(!est.covers_timestamp(30.0));
         assert!((est.fps - 4.0).abs() < 0.01);
         assert!((est.est_min_per_24m_ep - 144.0).abs() < 0.1);

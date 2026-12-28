@@ -34,10 +34,14 @@ export component PillButton inherits Rectangle {
     border-radius: Theme.radius-pill;
     background: primary
         ? (disabled ? Theme.surface-elevated : (ta.pressed ? Theme.ink-dim : Theme.ink))
-        : (active ? Theme.surface-elevated : (ta.has-hover && !disabled ? #242527 : transparent));
+        : (active ? Theme.surface-elevated : (ta.has-hover && !disabled ? Theme.surface-elevated : transparent));
     border-width: primary ? 0px : 1px;
     border-color: active ? Theme.border : Theme.border-subtle;
     opacity: disabled ? 0.5 : 1.0;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-enabled: !disabled;
+    accessible-action-default => { if !root.disabled { root.clicked(); } }
 
     HorizontalLayout {
         padding-left: 12px;
@@ -65,9 +69,12 @@ export component NavPill inherits Rectangle {
     in property <bool> active: false;
     callback clicked();
 
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { root.clicked(); }
     height: 30px;
     border-radius: Theme.radius-pill;
-    background: active ? Theme.surface-elevated : (ta.has-hover ? #202124 : transparent);
+    background: active ? Theme.surface-elevated : (ta.has-hover ? Theme.surface-elevated : transparent);
     border-width: active ? 1px : 0px;
     border-color: Theme.border;
 

@@ -1,26 +1,5 @@
 use crate::domain::preset::ShaderPreset;
 
-/// Viewport comparison layout mode.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum CompareMode {
-    #[default]
-    Split,
-    SideBySide,
-    LeftOnly,
-    RightOnly,
-}
-
-impl CompareMode {
-    pub fn from_index(idx: usize) -> Self {
-        match idx {
-            1 => Self::SideBySide,
-            2 => Self::LeftOnly,
-            3 => Self::RightOnly,
-            _ => Self::Split,
-        }
-    }
-}
-
 /// Source rendered into either side of the comparison canvas.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SlotSource {
@@ -35,27 +14,6 @@ impl SlotSource {
             Self::Original => "Original · bicubic".to_string(),
             Self::Preset(preset) => format!("{} · libplacebo", preset.short_label()),
             Self::EncodedSample => format!("Baked · libx265 slow CRF {crf}"),
-        }
-    }
-}
-
-/// Zoom presets matching the viewport pill strip.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum ZoomLevel {
-    #[default]
-    Fit,
-    X1,
-    X2,
-    X4,
-}
-
-impl ZoomLevel {
-    pub fn from_index(idx: usize) -> Self {
-        match idx {
-            1 => Self::X1,
-            2 => Self::X2,
-            3 => Self::X4,
-            _ => Self::Fit,
         }
     }
 }

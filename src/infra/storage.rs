@@ -2,7 +2,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use crate::domain::config::EncodeConfig;
-use crate::domain::queue::QueueItem;
+use crate::domain::queue::{JobState, QueueItem};
 use crate::error::AppError;
 
 fn app_config_dir() -> PathBuf {
@@ -33,7 +33,17 @@ pub fn load_queue() -> Vec<QueueItem> {
     let Ok(text) = fs::read_to_string(path) else {
         return Vec::new();
     };
-    serde_json::from_str(&text).unwrap_or_default()
+    let mut queue: Vec<QueueItem> = serde_json::from_str(&text).unwrap_or_default();
+    for item in &mut queue {
+        if matches!(
+            item.state,
+            JobState::Encoding | JobState::Probing | JobState::Verifying
+        ) {
+            item.state = JobState::Cancelled;
+            item.error_message = Some("Interrupted before completion".into());
+        }
+    }
+    queue
 }
 
 pub fn save_queue(items: &[QueueItem]) -> Result<(), AppError> {

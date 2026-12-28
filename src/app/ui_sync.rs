@@ -53,9 +53,8 @@ fn sample_projection_strings(guard: &AppState, preset_ready: bool) -> (String, S
     match guard.sample.as_ref() {
         Some(s) => (
             format!(
-                "Sample {:.1}s (req {}s) in {:.1}s ({}) · {}",
+                "{:.1}s in {:.1}s · {} · {}",
                 s.actual_duration_secs,
-                s.requested_secs,
                 s.wall_secs,
                 format_fps(s.fps),
                 format_bytes(s.output_bytes)
@@ -144,12 +143,21 @@ fn to_batch_row(item: &QueueItem) -> BatchRow {
         .eta_secs(item.duration_secs)
         .map(format_duration)
         .unwrap_or_else(|| "—".to_string());
-    let metrics = format!(
-        "{} · ETA {} · {}",
-        format_fps(item.progress.fps),
-        eta,
-        format_bytes(item.progress.out_size_bytes)
-    );
+    let metrics = match item.state {
+        JobState::Skipped => format!(
+            "Output already exists · {}",
+            format_bytes(item.progress.out_size_bytes)
+        ),
+        JobState::Done => format!("Verified · {}", format_bytes(item.progress.out_size_bytes)),
+        JobState::Pending => format!("Output · {}", item.output_path.display()),
+        JobState::Probing => "Checking input and starting FFmpeg…".to_owned(),
+        _ => format!(
+            "{} · ETA {} · {}",
+            format_fps(item.progress.fps),
+            eta,
+            format_bytes(item.progress.out_size_bytes)
+        ),
+    };
     BatchRow {
         id: item.id as i32,
         file_name: SharedString::from(item.file_name()),
@@ -160,7 +168,7 @@ fn to_batch_row(item: &QueueItem) -> BatchRow {
             item.crf.value()
         )),
         state: SharedString::from(item.state.label()),
-        progress: if item.state == JobState::Done {
+        progress: if matches!(item.state, JobState::Done | JobState::Skipped) {
             1.0
         } else {
             item.progress.fraction(item.duration_secs)
@@ -173,6 +181,15 @@ fn to_batch_row(item: &QueueItem) -> BatchRow {
 pub fn refresh_batch_on_ui(weak: &Weak<MainWindow>, state: &SharedState) {
     let Ok(guard) = state.lock() else { return };
     let running = guard.batch_cancel_tx.is_some();
+    let pending = guard
+        .queue
+        .iter()
+        .filter(|q| q.state == JobState::Pending)
+        .count();
+    let can_start = pending > 0
+        && guard.sample_cancel.is_none()
+        && guard.probe.ready_for_baking()
+        && guard.probe.shader_dir.is_some();
     let skip = guard.config.skip_if_done;
     let template = SharedString::from(guard.config.output_template.clone());
     let dir_label = SharedString::from(
@@ -191,14 +208,19 @@ pub fn refresh_batch_on_ui(weak: &Weak<MainWindow>, state: &SharedState) {
         .count();
     let footer = if running {
         format!("Running batch · {done}/{count} done")
+    } else if guard.sample_cancel.is_some() {
+        "Verifying a sample in Compare".to_owned()
+    } else if pending > 0 && !can_start {
+        "Check Preflight before starting".to_owned()
     } else if count == 0 {
         "Idle".to_string()
     } else {
-        format!("{count} queued · {done} done")
+        format!("{pending} pending · {done} done · {count} total")
     };
     let rows: Vec<BatchRow> = guard.queue.iter().map(to_batch_row).collect();
     let _ = weak.upgrade_in_event_loop(move |ui| {
         ui.set_batch_running(running);
+        ui.set_can_start_batch(can_start);
         ui.set_skip_if_done(skip);
         ui.set_output_template(template);
         ui.set_output_dir_label(dir_label);

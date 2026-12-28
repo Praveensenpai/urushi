@@ -63,7 +63,7 @@ pub struct FrameRequest {
 impl FrameRequest {
     pub fn cache_key(&self) -> Option<CacheKey> {
         let path = match self.slot {
-            SlotSource::EncodedSample => self.sample_path.clone()?,
+            SlotSource::EncodedSample => return None,
             _ => self.input.clone(),
         };
         let source_tag = match self.slot {
@@ -86,12 +86,13 @@ pub async fn render_frame(req: &FrameRequest) -> Result<RgbaFrame, AppError> {
     let (target_input, seek_secs, filter) = resolve_render_params(req)?;
 
     let out = Command::new("ffmpeg")
+        .kill_on_drop(true)
         .args([
             "-hide_banner",
             "-loglevel",
             "error",
             "-ss",
-            &format!("{seek_secs:.3}"),
+            &format!("{seek_secs:.6}"),
             "-i",
         ])
         .arg(&target_input)

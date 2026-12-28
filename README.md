@@ -12,17 +12,17 @@
 
 ## Showcase
 
-| Compare | Inspector | Batch Queue | Preflight |
+| Split comparison | Verify 5s | Batch queue | Preflight |
 | :---: | :---: | :---: | :---: |
-| <img src="assets/compare.png" width="220" alt="Compare Mode A HQ" /> | <img src="assets/inspector_narrow.png" width="220" alt="Inspector" /> | <img src="assets/batch.png" width="220" alt="Batch Queue" /> | <img src="assets/preflight.png" width="220" alt="Preflight Diagnostics" /> |
+| <img src="assets/compare.png" width="220" alt="Compare Mode A HQ" /> | <img src="assets/verify.png" width="220" alt="Sample progress and cancellation" /> | <img src="assets/batch.png" width="220" alt="Batch Queue" /> | <img src="assets/preflight.png" width="220" alt="Preflight Diagnostics" /> |
 
 ## Features
 
 | | Feature | What it does |
 | :---: | :--- | :--- |
-| <img src="https://api.iconify.design/lucide/columns-2.svg?color=%23e8eaed" width="16" height="16" /> | **Split Comparison** | Drag a vertical line to compare Original against any Anime4K HQ preset or baked sample. |
+| <img src="https://api.iconify.design/lucide/columns-2.svg?color=%23e8eaed" width="16" height="16" /> | **Split Comparison** | Drag the split, switch to side-by-side or isolate either image. Use Fit, 200% and 400% to inspect detail. |
 | <img src="https://api.iconify.design/lucide/sparkles.svg?color=%23e8eaed" width="16" height="16" /> | **HQ Presets Only** | Switch between official Modes 1 to 6 (A, B, C, A+A, B+B, C+A) with shader verification. |
-| <img src="https://api.iconify.design/lucide/gauge.svg?color=%23e8eaed" width="16" height="16" /> | **Live Sample Verify** | Encode a real 5-second clip to measure FPS, episode time, and projected output size. |
+| <img src="https://api.iconify.design/lucide/gauge.svg?color=%23e8eaed" width="16" height="16" /> | **Live Sample Verify** | Watch encoding progress, speed and elapsed time. Cancel with the button or Esc. |
 | <img src="https://api.iconify.design/lucide/layers.svg?color=%23e8eaed" width="16" height="16" /> | **Safe Batch Queue** | Keeps audio, subtitles, and fonts intact, writes `.part.mkv` first, and verifies before replacing. |
 | <img src="https://api.iconify.design/lucide/shield-check.svg?color=%23e8eaed" width="16" height="16" /> | **Preflight Probe** | Checks `ffmpeg`, `ffprobe`, `libplacebo` GPU execution, encoders, and shader files at startup. |
 
@@ -47,9 +47,21 @@ brew install ffmpeg-full mpv
 
 ## Quick Start
 
+[![Download Linux x86_64](https://img.shields.io/badge/Download-Linux_x86__64-303030?style=for-the-badge&logo=linux)](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-x86_64-linux.tar.gz)
+
+Extract the archive and place `urushi` on your PATH. Launch it directly or open a file from the terminal.
+
 ```bash
 urushi --file episode.mkv
 ```
+
+1. Pick a preset, output height (Source, 1080p, 1440p or 2160p) and CRF in Inspector.
+2. Drag the timeline or step by frame. In Split, hold Space for the original or use the arrow keys to move the divider.
+3. Click **Verify 5s**. Five seconds is the length of the clip. Encoding can take longer. You can keep comparing frames while it runs.
+4. Switch between **Live Preset** and **Baked Sample**. Seeking outside the sample returns to the live preset. Changing the file, preset, resolution or CRF clears the sample and cancels a running check.
+5. Click **Add to Batch**, choose the output folder and start the queue. Changing the folder updates pending jobs. Use **Stop Batch** and **Retry** to restart an interrupted encode.
+
+To verify a sample automatically when a video opens, run `urushi --file episode.mkv --timestamp 60 --mode 1 --verify-sample 5`.
 
 Run startup diagnostics as JSON:
 

@@ -6,6 +6,7 @@ use tokio::sync::{mpsc, watch};
 
 use crate::MainWindow;
 use crate::app::SharedState;
+use crate::app::sample;
 use crate::app::ui_sync::{
     apply_probe_to_ui, frame_to_image, refresh_batch_on_ui, refresh_inspector_on_ui, sync_timeline,
 };
@@ -15,7 +16,6 @@ use crate::infra::probe::run_preflight;
 use crate::infra::storage::save_queue;
 use crate::service::batch_runner::process_queue_item;
 use crate::service::preview_coord::PairRequest;
-use crate::service::sample_verify::{SampleRequest, run_sample_verify};
 
 pub fn trigger_preflight(
     weak: Weak<MainWindow>,
@@ -38,35 +38,39 @@ pub fn trigger_preflight(
         let st_copy = Arc::clone(&state);
         let _ = weak.upgrade_in_event_loop(move |ui| {
             apply_probe_to_ui(&ui, &report);
+            refresh_batch_on_ui(&ui_weak, &st_copy);
             refresh_inspector_on_ui(&ui_weak, &st_copy);
             if let Some(path) = initial_file {
-                load_active_file(ui_weak, st_copy, path);
+                load_active_file(ui_weak, st_copy, path, auto_verify);
             }
         });
-        if let Some(secs) = auto_verify {
-            tokio::time::sleep(std::time::Duration::from_millis(800)).await;
-            trigger_sample_verify(weak, state, secs);
-        }
     });
 }
 
-pub fn load_active_file(weak: Weak<MainWindow>, state: SharedState, path: PathBuf) {
-    let Ok(guard) = state.lock() else { return };
+pub fn load_active_file(
+    weak: Weak<MainWindow>,
+    state: SharedState,
+    path: PathBuf,
+    auto_verify: Option<u32>,
+) {
+    let Ok(mut guard) = state.lock() else { return };
+    guard.load_generation += 1;
+    let generation = guard.load_generation;
     let rt = guard.rt.clone();
     drop(guard);
 
     rt.spawn(async move {
         let media = probe_media(&path).await;
         let Ok(mut guard) = state.lock() else { return };
+        if generation != guard.load_generation {
+            return;
+        }
         match media {
             Ok(info) => {
                 guard.active_file = Some(path.clone());
-                if guard.timestamp_secs > info.duration_secs {
-                    guard.timestamp_secs = (info.duration_secs * 0.25).max(0.0);
-                }
+                guard.timestamp_secs = info.frame_timestamp(guard.timestamp_secs);
                 guard.active_media = Some(info);
-                guard.sample = None;
-                guard.right_is_sample = false;
+                guard.invalidate_sample();
                 let file_name = path
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
@@ -75,12 +79,18 @@ pub fn load_active_file(weak: Weak<MainWindow>, state: SharedState, path: PathBu
                 let weak_ui = weak.clone();
                 let st_ui = Arc::clone(&state);
                 let _ = weak.upgrade_in_event_loop(move |ui| {
+                    ui.set_has_video(true);
+                    ui.set_has_frame(false);
+                    ui.set_sample_status(SharedString::default());
                     ui.set_active_file_name(SharedString::from(file_name));
                     ui.set_preview_error(SharedString::default());
                     sync_timeline(&weak_ui, &st_ui);
                     refresh_inspector_on_ui(&weak_ui, &st_ui);
                 });
-                trigger_preview(weak, state);
+                trigger_preview(weak.clone(), Arc::clone(&state));
+                if let Some(secs) = auto_verify {
+                    sample::start(weak, state, secs);
+                }
             }
             Err(err) => {
                 let msg = SharedString::from(err.to_string());
@@ -93,8 +103,8 @@ pub fn load_active_file(weak: Weak<MainWindow>, state: SharedState, path: PathBu
 }
 
 pub fn trigger_preview(weak: Weak<MainWindow>, state: SharedState) {
+    let Ok(mut guard) = state.lock() else { return };
     let (rt, coord, generation, req) = {
-        let Ok(guard) = state.lock() else { return };
         let Some(input) = guard.active_file.clone() else {
             return;
         };
@@ -124,101 +134,43 @@ pub fn trigger_preview(weak: Weak<MainWindow>, state: SharedState) {
         )
     };
 
+    if let Some(old) = guard.preview_task.take() {
+        old.abort();
+    }
     let _ = weak.upgrade_in_event_loop(|ui| ui.set_loading_preview(true));
-    rt.spawn(async move {
-        let Some(pair) = coord.render_pair(req, generation).await else {
-            return;
-        };
-        let _ = weak.upgrade_in_event_loop(move |ui| {
-            ui.set_loading_preview(false);
-            let mut err_msg = String::new();
-            match pair.left {
-                Ok(frame) => ui.set_left_image(frame_to_image(frame)),
-                Err(err) => err_msg = format!("Left: {err}"),
-            }
-            match pair.right {
-                Ok(frame) => ui.set_right_image(frame_to_image(frame)),
-                Err(err) => err_msg = format!("Right: {err}"),
-            }
-            ui.set_has_frame(true);
-            ui.set_preview_error(SharedString::from(err_msg));
-        });
-    });
-}
-
-pub fn trigger_sample_verify(weak: Weak<MainWindow>, state: SharedState, duration_secs: u32) {
-    let Some(ctx) = capture_sample_ctx(&state) else {
-        return;
-    };
-    let _ = weak.upgrade_in_event_loop(|ui| ui.set_sample_running(true));
-    ctx.rt.spawn(async move {
-        let (prog_tx, _prog_rx) = mpsc::channel(16);
-        let (_cancel_tx, cancel_rx) = watch::channel(false);
-        let res = run_sample_verify(
-            SampleRequest {
-                input: &ctx.input,
-                media: &ctx.media,
-                config: &ctx.config,
-                shader_dir: &ctx.shader_dir,
-                start_secs: ctx.start_secs,
-                duration_secs,
-            },
-            prog_tx,
-            cancel_rx,
-        )
-        .await;
-        handle_sample_result(weak, state, res);
-    });
-}
-
-struct SampleCtx {
-    rt: tokio::runtime::Handle,
-    input: PathBuf,
-    media: crate::infra::ffprobe::MediaInfo,
-    config: crate::domain::config::EncodeConfig,
-    shader_dir: PathBuf,
-    start_secs: f64,
-}
-
-fn capture_sample_ctx(state: &SharedState) -> Option<SampleCtx> {
-    let guard = state.lock().ok()?;
-    Some(SampleCtx {
-        rt: guard.rt.clone(),
-        input: guard.active_file.clone()?,
-        media: guard.active_media.clone()?,
-        config: guard.config.clone(),
-        shader_dir: guard.probe.shader_dir.clone()?,
-        start_secs: guard.timestamp_secs,
-    })
-}
-
-fn handle_sample_result(
-    weak: Weak<MainWindow>,
-    state: SharedState,
-    res: Result<crate::domain::queue::SampleEstimate, crate::error::AppError>,
-) {
-    let weak_ui = weak.clone();
-    let st_ui = Arc::clone(&state);
-    match res {
-        Ok(est) => {
-            if let Ok(mut guard) = state.lock() {
-                guard.sample = Some(est);
-                guard.right_is_sample = true;
-            }
+    guard.preview_task = Some(
+        rt.spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(55)).await;
+            let Some(pair) = coord.render_pair(req, generation).await else {
+                return;
+            };
             let _ = weak.upgrade_in_event_loop(move |ui| {
-                ui.set_sample_running(false);
-                refresh_inspector_on_ui(&weak_ui, &st_ui);
+                if !coord.is_current(generation) {
+                    return;
+                }
+                show_pair(&ui, pair);
             });
-            trigger_preview(weak, state);
-        }
+        })
+        .abort_handle(),
+    );
+}
+
+fn show_pair(ui: &MainWindow, pair: crate::service::preview_coord::PreviewPair) {
+    ui.set_loading_preview(false);
+    ui.set_has_frame(pair.left.is_ok());
+    let mut err_msg = String::new();
+    match pair.left {
+        Ok(frame) => ui.set_left_image(frame_to_image(frame)),
+        Err(err) => err_msg = format!("Left: {err}"),
+    }
+    match pair.right {
+        Ok(frame) => ui.set_right_image(frame_to_image(frame)),
         Err(err) => {
-            let msg = SharedString::from(format!("Sample verify failed: {err}"));
-            let _ = weak.upgrade_in_event_loop(move |ui| {
-                ui.set_sample_running(false);
-                ui.set_preview_error(msg);
-            });
+            ui.set_right_image(slint::Image::default());
+            err_msg = format!("Right: {err}");
         }
     }
+    ui.set_preview_error(SharedString::from(err_msg));
 }
 
 pub fn trigger_batch_run(weak: Weak<MainWindow>, state: SharedState) {
@@ -242,18 +194,24 @@ struct BatchCtx {
 
 fn prepare_batch_ctx(state: &SharedState) -> Option<BatchCtx> {
     let mut guard = state.lock().ok()?;
-    if guard.batch_cancel_tx.is_some() {
+    if guard.batch_cancel_tx.is_some()
+        || guard.sample_cancel.is_some()
+        || !guard.probe.ready_for_baking()
+    {
         return None;
     }
     let shader_dir = guard.probe.shader_dir.clone()?;
     let (tx, cancel_rx) = watch::channel(false);
-    guard.batch_cancel_tx = Some(tx);
-    let items = guard
+    let items: Vec<_> = guard
         .queue
         .iter()
         .filter(|q| q.state == JobState::Pending)
         .cloned()
         .collect();
+    if items.is_empty() {
+        return None;
+    }
+    guard.batch_cancel_tx = Some(tx);
     Some(BatchCtx {
         rt: guard.rt.clone(),
         items,
@@ -272,6 +230,12 @@ async fn execute_batch(weak: Weak<MainWindow>, state: SharedState, ctx: BatchCtx
             if let Ok(mut guard) = st_prog.lock()
                 && let Some(row) = guard.queue.iter_mut().find(|q| q.id == id)
             {
+                if !matches!(
+                    row.state,
+                    JobState::Pending | JobState::Encoding | JobState::Probing
+                ) {
+                    continue;
+                }
                 row.state = JobState::Encoding;
                 row.progress = prog;
             }
@@ -283,6 +247,13 @@ async fn execute_batch(weak: Weak<MainWindow>, state: SharedState, ctx: BatchCtx
         if *ctx.cancel_rx.borrow() {
             break;
         }
+        if let Ok(mut guard) = state.lock()
+            && let Some(row) = guard.queue.iter_mut().find(|q| q.id == item.id)
+        {
+            row.state = JobState::Probing;
+            let _ = save_queue(&guard.queue);
+        }
+        refresh_batch_on_ui(&weak, &state);
         let outcome = process_queue_item(
             &item,
             &ctx.config,
