@@ -4,6 +4,7 @@
 
 **Bake Anime4K HQ shaders permanently into anime files so playback stays smooth and cool on battery.**
 
+[![Latest Release](https://img.shields.io/github/v/release/Praveensenpai/urushi?style=for-the-badge&color=74AAFF)](https://github.com/Praveensenpai/urushi/releases/latest)
 [![Platform Linux](https://img.shields.io/badge/Linux-x86__64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](#requirements)
 [![Platform macOS](https://img.shields.io/badge/macOS-arm64_%7C_x86__64-ffffff?style=for-the-badge&logo=apple&logoColor=black)](#requirements)
 [![Built with Rust](https://img.shields.io/badge/Rust-Slint_GUI-DEA584?style=for-the-badge&logo=rust&logoColor=1e1e2e)](#quick-start)
@@ -41,7 +42,7 @@ Arch Linux:
 sudo pacman -S ffmpeg libplacebo vulkan-icd-loader mpv
 ```
 
-macOS (Apple Silicon):
+macOS:
 
 ```bash
 brew install ffmpeg-full mpv
