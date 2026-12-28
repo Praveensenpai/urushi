@@ -5,7 +5,7 @@
 **Bake Anime4K HQ shaders permanently into anime files so playback stays smooth and cool on battery.**
 
 [![Platform Linux](https://img.shields.io/badge/Linux-x86__64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](#requirements)
-[![Platform macOS](https://img.shields.io/badge/macOS-arm64-ffffff?style=for-the-badge&logo=apple&logoColor=black)](#requirements)
+[![Platform macOS](https://img.shields.io/badge/macOS-arm64_%7C_x86__64-ffffff?style=for-the-badge&logo=apple&logoColor=black)](#requirements)
 [![Built with Rust](https://img.shields.io/badge/Rust-Slint_GUI-DEA584?style=for-the-badge&logo=rust&logoColor=1e1e2e)](#quick-start)
 
 </div>
@@ -50,6 +50,8 @@ brew install ffmpeg-full mpv
 ## Quick start
 
 [![Download Linux x86_64](https://img.shields.io/badge/Download-Linux_x86__64-303030?style=for-the-badge&logo=linux)](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-x86_64-linux.tar.gz)
+[![Download macOS arm64](https://img.shields.io/badge/Download-macOS_arm64-303030?style=for-the-badge&logo=apple)](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-macos-arm64.tar.gz)
+[![Download macOS x86_64](https://img.shields.io/badge/Download-macOS_x86__64-303030?style=for-the-badge&logo=apple)](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-macos-x86_64.tar.gz)
 
 Extract the archive and place `urushi` on your PATH. Launch it directly or open a file from the terminal.
 

@@ -9,15 +9,32 @@ permissions:
   contents: write
 
 jobs:
-  publish:
-    name: Build & Publish (x86_64-unknown-linux-gnu)
-    runs-on: ubuntu-latest
+  build:
+    name: Build (${{ matrix.asset }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            asset: urushi-x86_64-linux.tar.gz
+            native: true
+          - os: macos-15
+            target: aarch64-apple-darwin
+            asset: urushi-macos-arm64.tar.gz
+            native: true
+          - os: macos-15
+            target: x86_64-apple-darwin
+            asset: urushi-macos-x86_64.tar.gz
+            native: false
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -31,35 +48,59 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: x86_64-unknown-linux-gnu
+          targets: ${{ matrix.target }}
           components: clippy, rustfmt
 
       - name: Setup Rust Cache
         uses: Swatinem/rust-cache@v2
         with:
-          key: x86_64-unknown-linux-gnu
+          key: ${{ matrix.target }}
           cache-all-crates: "true"
 
       - name: Format & Clippy Check
+        if: matrix.native
         run: |
           cargo fmt --check
           cargo clippy --all-targets -- -D warnings
 
       - name: Run Test Suite
+        if: matrix.native
         run: cargo test --all-targets
 
       - name: Build release binary
-        run: cargo build --release --target x86_64-unknown-linux-gnu
+        run: cargo build --release --target ${{ matrix.target }}
 
       - name: Package archive & compute checksums
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p dist
-          cp "target/x86_64-unknown-linux-gnu/release/urushi" urushi
-          tar -czf "dist/urushi-x86_64-linux.tar.gz" urushi
+          cp "target/${{ matrix.target }}/release/urushi" urushi
+          COPYFILE_DISABLE=1 tar -czf "dist/${{ matrix.asset }}" urushi
           cd dist
-          sha256sum urushi-x86_64-linux.tar.gz > "urushi-x86_64-linux.tar.gz.sha256"
+          if command -v sha256sum >/dev/null 2>&1; then
+            sha256sum "${{ matrix.asset }}" > "${{ matrix.asset }}.sha256"
+          else
+            shasum -a 256 "${{ matrix.asset }}" > "${{ matrix.asset }}.sha256"
+          fi
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: dist/*
+
+  publish:
+    name: Publish Release Assets
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
 
       - name: Upload archives to GitHub Release
         uses: softprops/action-gh-release@v2
