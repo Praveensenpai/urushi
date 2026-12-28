@@ -44,6 +44,7 @@ struct InspectorSnapshot {
     right_is_sample: bool,
     preflight_ready: bool,
     sample_summary: SharedString,
+    orig_size: SharedString,
     est_time: SharedString,
     est_size: SharedString,
     items: Vec<ShaderItem>,
@@ -51,17 +52,27 @@ struct InspectorSnapshot {
 
 fn sample_projection_strings(guard: &AppState, preset_ready: bool) -> (String, String, String) {
     match guard.sample.as_ref() {
-        Some(s) => (
-            format!(
-                "{:.1}s in {:.1}s · {} · {}",
-                s.actual_duration_secs,
-                s.wall_secs,
-                format_fps(s.fps),
-                format_bytes(s.output_bytes)
-            ),
-            format!("~{:.0} min/ep", s.est_min_per_24m_ep),
-            format!("{:.2} GiB", s.est_gib_per_24m_ep),
-        ),
+        Some(s) => {
+            let est_size = match guard
+                .active_media
+                .as_ref()
+                .filter(|m| m.duration_secs.is_finite() && m.duration_secs > 0.0)
+            {
+                Some(m) => format_bytes(s.est_bytes_for_duration(m.duration_secs)),
+                None => format!("{:.2} GiB", s.est_gib_per_24m_ep),
+            };
+            (
+                format!(
+                    "{:.1}s in {:.1}s · {} · {}",
+                    s.actual_duration_secs,
+                    s.wall_secs,
+                    format_fps(s.fps),
+                    format_bytes(s.output_bytes)
+                ),
+                format!("~{:.0} min/ep", s.est_min_per_24m_ep),
+                est_size,
+            )
+        }
         None if preset_ready || guard.probe.checks.is_empty() => (
             "Run Verify 5s to measure real FPS & size.".to_string(),
             "—".to_string(),
@@ -86,6 +97,12 @@ fn snapshot_inspector(guard: &AppState) -> InspectorSnapshot {
     let crf = guard.config.crf;
     let preset_ready = guard.probe.preset_available(preset);
     let (sample_summary, est_time, est_size) = sample_projection_strings(guard, preset_ready);
+    let orig_size = guard
+        .active_media
+        .as_ref()
+        .filter(|m| m.file_size_bytes > 0)
+        .map(|m| format_bytes(m.file_size_bytes))
+        .unwrap_or_else(|| "—".to_string());
     let items = preset
         .shaders()
         .iter()
@@ -112,6 +129,7 @@ fn snapshot_inspector(guard: &AppState) -> InspectorSnapshot {
         right_is_sample: guard.right_is_sample,
         preflight_ready: guard.probe.ready_for_baking() && preset_ready,
         sample_summary: SharedString::from(sample_summary),
+        orig_size: SharedString::from(orig_size),
         est_time: SharedString::from(est_time),
         est_size: SharedString::from(est_size),
         items,
@@ -130,6 +148,7 @@ pub fn refresh_inspector_on_ui(weak: &Weak<MainWindow>, state: &SharedState) {
         ui.set_has_sample(snap.has_sample);
         ui.set_right_is_sample(snap.right_is_sample);
         ui.set_sample_summary(snap.sample_summary);
+        ui.set_orig_size_label(snap.orig_size);
         ui.set_est_time_label(snap.est_time);
         ui.set_proj_size_label(snap.est_size);
         ui.set_preflight_ok(snap.preflight_ready);

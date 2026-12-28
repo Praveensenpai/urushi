@@ -24,7 +24,7 @@ The centered tabs stay in place as you change views. Blue outlines mark selected
 | :---: | :--- | :--- |
 | <img src="https://api.iconify.design/lucide/columns-2.svg?color=%23e8eaed" width="16" height="16" /> | **Split Comparison** | Drag the split, switch to side-by-side or isolate either image. Use Fit, 200% and 400% to inspect detail. |
 | <img src="https://api.iconify.design/lucide/sparkles.svg?color=%23e8eaed" width="16" height="16" /> | **HQ Presets Only** | Switch between official Modes 1 to 6 (A, B, C, A+A, B+B, C+A) with shader verification. |
-| <img src="https://api.iconify.design/lucide/gauge.svg?color=%23e8eaed" width="16" height="16" /> | **Live Sample Verify** | Watch encoding progress, speed and elapsed time. Cancel with the button or Esc. |
+| <img src="https://api.iconify.design/lucide/gauge.svg?color=%23e8eaed" width="16" height="16" /> | **Live Sample Verify** | Watch encoding progress, speed, original size, and duration-scaled estimated size. Cancel with the button or Esc. |
 | <img src="https://api.iconify.design/lucide/layers.svg?color=%23e8eaed" width="16" height="16" /> | **Safe Batch Queue** | Keeps audio, subtitles, and fonts intact, writes `.part.mkv` first, and verifies before replacing. |
 | <img src="https://api.iconify.design/lucide/shield-check.svg?color=%23e8eaed" width="16" height="16" /> | **Preflight Probe** | Checks `ffmpeg`, `ffprobe`, `libplacebo` GPU execution, encoders, and shader files at startup. |
 

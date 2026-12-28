@@ -14,6 +14,7 @@ export component Inspector inherits Rectangle {
     in property <bool> has-sample: false;
     in property <bool> right-is-sample: false;
     in property <string> sample-summary: "Run Verify 5s to measure real FPS & size.";
+    in property <string> orig-size-label: "—";
     in property <string> proj-size-label: "—";
     in property <string> est-time-label: "—";
     in property <bool> can-bake: false;
@@ -261,37 +262,62 @@ export component Inspector inherits Rectangle {
             background: Theme.border-subtle;
         }
 
-        HorizontalLayout {
-            VerticalLayout {
-                horizontal-stretch: 1;
+        VerticalLayout {
+            spacing: 6px;
+            HorizontalLayout {
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    Text {
+                        text: "Original size";
+                        color: Theme.ink-dim;
+                        font-size: Theme.font-label;
+                        font-weight: 500;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: root.orig-size-label;
+                        color: Theme.ink;
+                        font-size: Theme.font-small;
+                        font-weight: 500;
+                        overflow: elide;
+                    }
+                }
+                VerticalLayout {
+                    alignment: end;
+                    Text {
+                        text: "Estimated size";
+                        color: Theme.ink-dim;
+                        font-size: Theme.font-label;
+                        font-weight: 500;
+                        horizontal-alignment: right;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: root.proj-size-label;
+                        color: Theme.ink;
+                        font-size: Theme.font-small;
+                        font-weight: 500;
+                        horizontal-alignment: right;
+                        overflow: elide;
+                    }
+                }
+            }
+            HorizontalLayout {
                 Text {
                     text: "Time per 24 min";
                     color: Theme.ink-dim;
                     font-size: Theme.font-label;
                     font-weight: 500;
+                    horizontal-stretch: 1;
+                    overflow: elide;
                 }
                 Text {
                     text: root.est-time-label;
-                    color: Theme.ink;
-                    font-size: Theme.font-small;
-                    font-weight: 500;
-                }
-            }
-            VerticalLayout {
-                alignment: end;
-                Text {
-                    text: "Estimated size";
-                    color: Theme.ink-dim;
+                    color: Theme.ink-muted;
                     font-size: Theme.font-label;
                     font-weight: 500;
                     horizontal-alignment: right;
-                }
-                Text {
-                    text: root.proj-size-label;
-                    color: Theme.ink;
-                    font-size: Theme.font-small;
-                    font-weight: 500;
-                    horizontal-alignment: right;
+                    overflow: elide;
                 }
             }
         }

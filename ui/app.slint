@@ -59,6 +59,7 @@ export component MainWindow inherits Window {
     in property <bool> has-sample: false;
     in property <bool> right-is-sample: false;
     in property <string> sample-summary: "Run Verify 5s to measure real FPS & size.";
+    in property <string> orig-size-label: "—";
     in property <string> proj-size-label: "—";
     in property <string> est-time-label: "—";
 
@@ -331,6 +332,7 @@ export component MainWindow inherits Window {
                     sample-running: root.sample-running;
                     right-is-sample: root.right-is-sample;
                     sample-summary: root.sample-summary;
+                    orig-size-label: root.orig-size-label;
                     proj-size-label: root.proj-size-label;
                     est-time-label: root.est-time-label;
                     can-bake: root.has-frame && root.preflight-ok;

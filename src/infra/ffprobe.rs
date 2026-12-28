@@ -16,6 +16,7 @@ pub struct MediaInfo {
     pub codec: String,
     pub audio_streams: usize,
     pub subtitle_streams: usize,
+    pub file_size_bytes: u64,
 }
 
 impl MediaInfo {
@@ -63,7 +64,15 @@ async fn read_media(path: &Path) -> Result<MediaInfo, AppError> {
     }
 
     let json: Value = serde_json::from_slice(&out.stdout)?;
-    parse_media_json(&json)
+    let mut info = parse_media_json(&json)?;
+    if info.file_size_bytes == 0 {
+        info.file_size_bytes = tokio::fs::metadata(path)
+            .await
+            .ok()
+            .map(|m| m.len())
+            .unwrap_or(0);
+    }
+    Ok(info)
 }
 
 fn parse_media_json(json: &Value) -> Result<MediaInfo, AppError> {
@@ -107,6 +116,11 @@ fn parse_media_json(json: &Value) -> Result<MediaInfo, AppError> {
         .iter()
         .filter(|s| s.get("codec_type").and_then(Value::as_str) == Some("subtitle"))
         .count();
+    let file_size_bytes = json["format"]["size"]
+        .as_str()
+        .and_then(|s| s.parse::<u64>().ok())
+        .or_else(|| json["format"]["size"].as_u64())
+        .unwrap_or(0);
 
     Ok(MediaInfo {
         width,
@@ -117,6 +131,7 @@ fn parse_media_json(json: &Value) -> Result<MediaInfo, AppError> {
         codec,
         audio_streams,
         subtitle_streams,
+        file_size_bytes,
     })
 }
 
@@ -195,5 +210,23 @@ mod tests {
         assert_eq!(media.frame_timestamp(2.0 + 1.0 / 30.0), 61.0 / 30.0);
         assert_eq!(media.frame_timestamp(12.004), 359.0 / 30.0);
         assert_eq!(media.frame_timestamp(-1.0), 0.0);
+        assert_eq!(media.file_size_bytes, 0);
+    }
+
+    #[test]
+    fn parses_format_size_and_defaults_missing_to_zero() {
+        let with_str_size = super::parse_media_json(&serde_json::json!({
+            "streams": [{"codec_type":"video", "avg_frame_rate":"24/1"}],
+            "format": {"duration":"10.0", "size":"12345678"}
+        }))
+        .expect("video with string size");
+        assert_eq!(with_str_size.file_size_bytes, 12_345_678);
+
+        let with_bad_size = super::parse_media_json(&serde_json::json!({
+            "streams": [{"codec_type":"video", "avg_frame_rate":"24/1"}],
+            "format": {"duration":"10.0", "size":"not-a-number"}
+        }))
+        .expect("video with invalid size");
+        assert_eq!(with_bad_size.file_size_bytes, 0);
     }
 }

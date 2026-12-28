@@ -123,6 +123,21 @@ impl SampleEstimate {
                         .actual_duration_secs
                         .min(f64::from(self.requested_secs))
     }
+
+    pub fn est_bytes_for_duration(&self, duration_secs: f64) -> u64 {
+        if !duration_secs.is_finite()
+            || duration_secs <= 0.0
+            || !self.actual_duration_secs.is_finite()
+            || self.actual_duration_secs <= 0.0
+        {
+            return 0;
+        }
+        let scaled = self.output_bytes as f64 * (duration_secs / self.actual_duration_secs);
+        if !scaled.is_finite() || scaled <= 0.0 {
+            return 0;
+        }
+        scaled.round() as u64
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -172,6 +187,28 @@ mod tests {
         assert!((est.fps - 4.0).abs() < 0.01);
         assert!((est.est_min_per_24m_ep - 144.0).abs() < 0.1);
         assert!((est.est_gib_per_24m_ep - 1.40625).abs() < 0.01);
+    }
+
+    #[test]
+    fn sample_estimate_scales_bytes_for_duration() {
+        let mut est = SampleEstimate::from_measurement(SampleMeasurement {
+            start_secs: 0.0,
+            requested_secs: 5,
+            actual_duration_secs: 10.0,
+            wall_secs: 20.0,
+            output_bytes: 2 * 1024 * 1024,
+            source_fps: 24.0,
+            sample_path: PathBuf::from("/tmp/sample.mkv"),
+        });
+        assert_eq!(est.est_bytes_for_duration(5.0), 1024 * 1024);
+        assert_eq!(est.est_bytes_for_duration(60.0), 12 * 1024 * 1024);
+        assert_eq!(est.est_bytes_for_duration(0.0), 0);
+        assert_eq!(est.est_bytes_for_duration(-10.0), 0);
+        assert_eq!(est.est_bytes_for_duration(f64::NAN), 0);
+        assert_eq!(est.est_bytes_for_duration(f64::INFINITY), 0);
+
+        est.actual_duration_secs = 0.0;
+        assert_eq!(est.est_bytes_for_duration(60.0), 0);
     }
 
     #[test]
