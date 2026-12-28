@@ -1,0 +1,182 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme, PillButton } from "theme.slint";
+
+export struct ProbeRow {
+    name: string,
+    status: string,
+    detail: string,
+    stderr: string,
+    hint: string,
+}
+
+export component PreflightView inherits Rectangle {
+    in property <[ProbeRow]> checks;
+    in property <[ProbeRow]> encoders;
+    in property <bool> probing: false;
+    in property <string> shader-dir-label: "Scanning...";
+
+    callback rerun-probe();
+
+    background: Theme.surface;
+    border-radius: Theme.radius-card;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+
+        HorizontalLayout {
+            spacing: 8px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                Text {
+                    text: "Preflight Diagnostics";
+                    color: Theme.ink;
+                    font-size: 16px;
+                    font-weight: 500;
+                }
+                Text {
+                    text: "Shaders: " + root.shader-dir-label;
+                    color: Theme.ink-dim;
+                    font-size: Theme.font-label;
+                    overflow: elide;
+                }
+            }
+            PillButton {
+                label: root.probing ? "Probing..." : "Re-run Probe";
+                primary: true;
+                disabled: root.probing;
+                clicked => { root.rerun-probe(); }
+            }
+        }
+
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                spacing: 14px;
+
+                Text {
+                    text: "RUNTIME DEPENDENCIES";
+                    color: Theme.ink-dim;
+                    font-size: Theme.font-label;
+                    font-weight: 600;
+                }
+
+                for c in root.checks: Rectangle {
+                    background: Theme.canvas;
+                    border-radius: 12px;
+                    border-width: 1px;
+                    border-color: c.status == "FAIL" ? Theme.border : Theme.border-subtle;
+                    VerticalLayout {
+                        padding: 11px;
+                        spacing: 4px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Text {
+                                text: c.name;
+                                color: Theme.ink;
+                                font-size: Theme.font-small;
+                                font-weight: 600;
+                                horizontal-stretch: 1;
+                            }
+                            Rectangle {
+                                height: 22px;
+                                border-radius: Theme.radius-pill;
+                                background: c.status == "PASS" ? Theme.ink : Theme.surface-elevated;
+                                border-width: 1px;
+                                border-color: c.status == "PASS" ? Theme.ink : Theme.border;
+                                HorizontalLayout {
+                                    padding-left: 10px;
+                                    padding-right: 10px;
+                                    Text {
+                                        text: c.status;
+                                        color: c.status == "PASS" ? Theme.canvas : Theme.ink;
+                                        font-size: 10px;
+                                        font-weight: 700;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+                        Text {
+                            text: c.detail;
+                            color: Theme.ink-muted;
+                            font-size: Theme.font-label;
+                            wrap: word-wrap;
+                        }
+                        if c.stderr != "": Text {
+                            text: c.stderr;
+                            color: Theme.ink-dim;
+                            font-size: Theme.font-label;
+                            wrap: word-wrap;
+                        }
+                        if c.hint != "": Text {
+                            text: "Hint: " + c.hint;
+                            color: Theme.ink-muted;
+                            font-size: Theme.font-label;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+
+                Text {
+                    text: "ENCODERS (2-FRAME LIVE PROBE)";
+                    color: Theme.ink-dim;
+                    font-size: Theme.font-label;
+                    font-weight: 600;
+                }
+
+                for e in root.encoders: Rectangle {
+                    background: Theme.canvas;
+                    border-radius: 12px;
+                    border-width: 1px;
+                    border-color: Theme.border-subtle;
+                    VerticalLayout {
+                        padding: 11px;
+                        spacing: 4px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Text {
+                                text: e.name;
+                                color: Theme.ink;
+                                font-size: Theme.font-small;
+                                font-weight: 600;
+                                horizontal-stretch: 1;
+                            }
+                            Rectangle {
+                                height: 22px;
+                                border-radius: Theme.radius-pill;
+                                background: e.status == "PASS" ? Theme.ink : Theme.surface-elevated;
+                                border-width: 1px;
+                                border-color: Theme.border-subtle;
+                                HorizontalLayout {
+                                    padding-left: 10px;
+                                    padding-right: 10px;
+                                    Text {
+                                        text: e.status;
+                                        color: e.status == "PASS" ? Theme.canvas : Theme.ink;
+                                        font-size: 10px;
+                                        font-weight: 700;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+                        Text {
+                            text: e.detail;
+                            color: Theme.ink-muted;
+                            font-size: Theme.font-label;
+                        }
+                        if e.stderr != "": Text {
+                            text: e.stderr;
+                            color: Theme.ink-dim;
+                            font-size: Theme.font-label;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

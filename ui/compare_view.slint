@@ -1,0 +1,329 @@
+import { Theme, PillButton } from "theme.slint";
+
+export component CompareView inherits Rectangle {
+    in property <image> left-image;
+    in property <image> right-image;
+    in property <bool> has-frame: false;
+    in property <bool> loading-preview: false;
+    in property <string> left-label: "Original · bicubic";
+    in property <string> right-label: "Mode A HQ · libplacebo";
+    in property <string> error-text: "";
+    in-out property <float> split-ratio: 0.5;
+    in-out property <int> compare-mode: 0; // 0=Split, 1=SideBySide, 2=Left, 3=Right
+    in-out property <int> zoom-index: 0;   // 0=Fit, 1=100%, 2=200%, 3=400%
+    in-out property <bool> peek-original: false;
+
+    callback open-file();
+    callback mode-changed(int);
+    callback zoom-changed(int);
+    callback split-changed(float);
+
+    property <float> zoom-scale: zoom-index == 2 ? 2.0 : (zoom-index == 3 ? 4.0 : 1.0);
+    property <length> eff-split-x: viewport.width * (peek-original ? 1.0 : split-ratio);
+
+    background: Theme.canvas;
+    border-radius: Theme.radius-card;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    clip: true;
+
+    viewport := Rectangle {
+        width: parent.width;
+        height: parent.height;
+        clip: true;
+        background: Theme.canvas;
+
+        // Empty state
+        if !root.has-frame: VerticalLayout {
+            alignment: center;
+            spacing: 12px;
+            Text {
+                text: "No video loaded";
+                color: Theme.ink;
+                font-size: 18px;
+                font-weight: 500;
+                horizontal-alignment: center;
+            }
+            Text {
+                text: "Open an anime MKV or MP4 to compare Anime4K HQ shaders with a live vertical split line.";
+                color: Theme.ink-dim;
+                font-size: Theme.font-small;
+                horizontal-alignment: center;
+            }
+            HorizontalLayout {
+                alignment: center;
+                PillButton {
+                    label: "Open Video File";
+                    primary: true;
+                    clicked => { root.open-file(); }
+                }
+            }
+        }
+
+        // Split mode (default)
+        if root.has-frame && root.compare-mode == 0: Rectangle {
+            width: parent.width;
+            height: parent.height;
+
+            // Right/base layer (Shaded or Encoded Sample)
+            Image {
+                source: root.right-image;
+                width: parent.width * root.zoom-scale;
+                height: parent.height * root.zoom-scale;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                image-fit: contain;
+            }
+
+            // Left clipped layer (Original or Preset A)
+            Rectangle {
+                x: 0px;
+                y: 0px;
+                width: root.eff-split-x;
+                height: parent.height;
+                clip: true;
+
+                Image {
+                    source: root.left-image;
+                    width: viewport.width * root.zoom-scale;
+                    height: viewport.height * root.zoom-scale;
+                    x: (viewport.width - self.width) / 2;
+                    y: (viewport.height - self.height) / 2;
+                    image-fit: contain;
+                }
+            }
+
+            // Vertical hairline divider
+            Rectangle {
+                x: root.eff-split-x - 1px;
+                y: 0px;
+                width: 2px;
+                height: parent.height;
+                background: Theme.ink;
+            }
+
+            // Center draggable grip pill
+            Rectangle {
+                x: root.eff-split-x - 15px;
+                y: parent.height / 2 - 15px;
+                width: 30px;
+                height: 30px;
+                border-radius: Theme.radius-pill;
+                background: Theme.ink;
+                Text {
+                    text: "↔";
+                    color: Theme.canvas;
+                    font-size: 13px;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+
+            // Drag interaction overlay (above image, below floating pills)
+            drag_area := TouchArea {
+                mouse-cursor: ew-resize;
+                moved => {
+                    if self.pressed && viewport.width > 1px {
+                        root.split-ratio = Math.max(0.02, Math.min(0.98, self.mouse-x / viewport.width));
+                        root.split-changed(root.split-ratio);
+                    }
+                }
+                pointer-event(ev) => {
+                    if ev.kind == PointerEventKind.down && viewport.width > 1px {
+                        root.split-ratio = Math.max(0.02, Math.min(0.98, self.mouse-x / viewport.width));
+                        root.split-changed(root.split-ratio);
+                    }
+                }
+                double-clicked => {
+                    root.split-ratio = 0.5;
+                    root.split-changed(0.5);
+                }
+            }
+        }
+
+        // Side-by-side mode
+        if root.has-frame && root.compare-mode == 1: HorizontalLayout {
+            spacing: 2px;
+            Rectangle {
+                horizontal-stretch: 1;
+                clip: true;
+                background: Theme.canvas;
+                Image {
+                    source: root.left-image;
+                    width: parent.width * root.zoom-scale;
+                    height: parent.height * root.zoom-scale;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    image-fit: contain;
+                }
+            }
+            Rectangle {
+                width: 2px;
+                background: Theme.border-subtle;
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                clip: true;
+                background: Theme.canvas;
+                Image {
+                    source: root.right-image;
+                    width: parent.width * root.zoom-scale;
+                    height: parent.height * root.zoom-scale;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    image-fit: contain;
+                }
+            }
+        }
+
+        // Left only
+        if root.has-frame && root.compare-mode == 2: Image {
+            source: root.left-image;
+            width: parent.width * root.zoom-scale;
+            height: parent.height * root.zoom-scale;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            image-fit: contain;
+        }
+
+        // Right only
+        if root.has-frame && root.compare-mode == 3: Image {
+            source: root.right-image;
+            width: parent.width * root.zoom-scale;
+            height: parent.height * root.zoom-scale;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            image-fit: contain;
+        }
+
+        // Top-left floating label
+        if root.has-frame && root.compare-mode != 3: Rectangle {
+            x: 14px;
+            y: 14px;
+            width: Math.min(parent.width / 2 - 20px, left-lbl.preferred-width + 22px);
+            height: 26px;
+            border-radius: Theme.radius-pill;
+            background: Theme.chip-bg;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+            left-lbl := Text {
+                x: 11px;
+                y: 0px;
+                width: parent.width - 22px;
+                height: parent.height;
+                text: root.left-label;
+                color: Theme.ink;
+                font-size: Theme.font-label;
+                font-weight: 500;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+
+        // Top-right floating label
+        if root.has-frame && root.compare-mode != 2: Rectangle {
+            width: Math.min(parent.width / 2 - 20px, right-lbl.preferred-width + 22px);
+            x: parent.width - self.width - 14px;
+            y: 14px;
+            height: 26px;
+            border-radius: Theme.radius-pill;
+            background: Theme.chip-bg;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+            right-lbl := Text {
+                x: 11px;
+                y: 0px;
+                width: parent.width - 22px;
+                height: parent.height;
+                text: root.loading-preview ? "Rendering libplacebo..." : root.right-label;
+                color: Theme.ink;
+                font-size: Theme.font-label;
+                font-weight: 500;
+                vertical-alignment: center;
+                horizontal-alignment: right;
+                overflow: elide;
+            }
+        }
+
+        // Error overlay chip
+        if root.error-text != "": Rectangle {
+            x: 14px;
+            y: parent.height - 86px;
+            width: Math.min(parent.width - 28px, 680px);
+            height: 30px;
+            border-radius: Theme.radius-pill;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.border;
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                Text {
+                    text: root.error-text;
+                    color: Theme.ink;
+                    font-size: Theme.font-label;
+                    overflow: elide;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        // Bottom-center floating pill toolbar
+        if root.has-frame: Rectangle {
+            width: toolbar-row.preferred-width + 6px;
+            x: (parent.width - self.width) / 2;
+            y: parent.height - 46px;
+            height: 36px;
+            border-radius: Theme.radius-pill;
+            background: Theme.chip-bg;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+
+            toolbar-row := HorizontalLayout {
+                padding: 3px;
+                spacing: 3px;
+                PillButton {
+                    label: "Split";
+                    active: root.compare-mode == 0;
+                    clicked => { root.mode-changed(0); }
+                }
+                PillButton {
+                    label: "Side-by-Side";
+                    active: root.compare-mode == 1;
+                    clicked => { root.mode-changed(1); }
+                }
+                PillButton {
+                    label: "Left";
+                    active: root.compare-mode == 2;
+                    clicked => { root.mode-changed(2); }
+                }
+                PillButton {
+                    label: "Right";
+                    active: root.compare-mode == 3;
+                    clicked => { root.mode-changed(3); }
+                }
+                Rectangle {
+                    width: 1px;
+                    height: 18px;
+                    background: Theme.border-subtle;
+                }
+                PillButton {
+                    label: "Fit";
+                    active: root.zoom-index == 0;
+                    clicked => { root.zoom-changed(0); }
+                }
+                PillButton {
+                    label: "200%";
+                    active: root.zoom-index == 2;
+                    clicked => { root.zoom-changed(2); }
+                }
+                PillButton {
+                    label: "400%";
+                    active: root.zoom-index == 3;
+                    clicked => { root.zoom-changed(3); }
+                }
+            }
+        }
+    }
+}

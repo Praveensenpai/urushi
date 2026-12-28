@@ -1,0 +1,91 @@
+// Pinned labs-google design tokens from DESIGN.md.
+export global Theme {
+    out property <color> canvas: #000000;
+    out property <color> surface: #161718;
+    out property <color> surface-elevated: #303030;
+    out property <color> ink: #ffffff;
+    out property <color> ink-muted: #e8eaed;
+    out property <color> ink-dim: #dadce0;
+    out property <color> border: #dadce0;
+    out property <color> border-subtle: #303030;
+    out property <color> scrim: #000000b3;
+    out property <color> chip-bg: #161718cc;
+
+    out property <length> radius-card: 16px;
+    out property <length> radius-card-large: 24px;
+    out property <length> radius-pill: 9999px;
+    out property <length> radius-input: 16px;
+
+    out property <length> font-body: 14px;
+    out property <length> font-small: 12px;
+    out property <length> font-label: 11px;
+    out property <length> font-section: 13px;
+}
+
+export component PillButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    in property <bool> primary: false;
+    in property <bool> disabled: false;
+    callback clicked();
+
+    height: 30px;
+    min-width: 36px;
+    border-radius: Theme.radius-pill;
+    background: primary
+        ? (disabled ? Theme.surface-elevated : (ta.pressed ? Theme.ink-dim : Theme.ink))
+        : (active ? Theme.surface-elevated : (ta.has-hover && !disabled ? #242527 : transparent));
+    border-width: primary ? 0px : 1px;
+    border-color: active ? Theme.border : Theme.border-subtle;
+    opacity: disabled ? 0.5 : 1.0;
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        alignment: center;
+        Text {
+            text: root.label;
+            color: root.primary ? (root.disabled ? Theme.ink-dim : Theme.canvas) : (root.active ? Theme.ink : Theme.ink-muted);
+            font-size: Theme.font-label;
+            font-weight: root.primary || root.active ? 600 : 500;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        enabled: !root.disabled;
+        mouse-cursor: root.disabled ? default : pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component NavPill inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    height: 30px;
+    border-radius: Theme.radius-pill;
+    background: active ? Theme.surface-elevated : (ta.has-hover ? #202124 : transparent);
+    border-width: active ? 1px : 0px;
+    border-color: Theme.border;
+
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        alignment: center;
+        Text {
+            text: root.label;
+            color: root.active ? Theme.ink : Theme.ink-muted;
+            font-size: Theme.font-small;
+            font-weight: root.active ? 600 : 400;
+            vertical-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}

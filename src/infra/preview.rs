@@ -1,0 +1,193 @@
+use std::collections::VecDeque;
+use std::path::{Path, PathBuf};
+
+use tokio::process::Command;
+
+use crate::domain::compare::SlotSource;
+use crate::domain::config::EncodeConfig;
+use crate::error::AppError;
+use crate::infra::shaders::{build_shader_bundle, shader_cache_dir};
+
+const MAX_CACHE_FRAMES: usize = 6;
+
+/// Decoded RGBA frame ready for zero-copy upload into Slint.
+#[derive(Debug, Clone)]
+pub struct RgbaFrame {
+    pub width: u32,
+    pub height: u32,
+    pub pixels: Vec<u8>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CacheKey {
+    path: PathBuf,
+    ts_ms: u64,
+    dims: (u32, u32),
+    source_tag: String,
+}
+
+/// Bounded in-memory LRU cache keeping memory tight while scrubbing 1080p frames.
+#[derive(Default)]
+pub struct FrameCache {
+    entries: VecDeque<(CacheKey, RgbaFrame)>,
+}
+
+impl FrameCache {
+    pub fn get(&mut self, key: &CacheKey) -> Option<RgbaFrame> {
+        let pos = self.entries.iter().position(|(k, _)| k == key)?;
+        let entry = self.entries.remove(pos)?;
+        let frame = entry.1.clone();
+        self.entries.push_back(entry);
+        Some(frame)
+    }
+
+    pub fn insert(&mut self, key: CacheKey, frame: RgbaFrame) {
+        if self.entries.len() >= MAX_CACHE_FRAMES {
+            self.entries.pop_front();
+        }
+        self.entries.push_back((key, frame));
+    }
+}
+
+/// Request parameters for rendering a single comparison frame.
+pub struct FrameRequest {
+    pub input: PathBuf,
+    pub timestamp_secs: f64,
+    pub dims: (u32, u32),
+    pub slot: SlotSource,
+    pub shader_dir: Option<PathBuf>,
+    pub sample_path: Option<PathBuf>,
+}
+
+impl FrameRequest {
+    pub fn cache_key(&self) -> Option<CacheKey> {
+        let path = match self.slot {
+            SlotSource::EncodedSample => self.sample_path.clone()?,
+            _ => self.input.clone(),
+        };
+        let source_tag = match self.slot {
+            SlotSource::Original => "orig".to_string(),
+            SlotSource::Preset(p) => format!("p{}", p.index() + 1),
+            SlotSource::EncodedSample => "sample".to_string(),
+        };
+        Some(CacheKey {
+            path,
+            ts_ms: (self.timestamp_secs.max(0.0) * 1000.0).round() as u64,
+            dims: self.dims,
+            source_tag,
+        })
+    }
+}
+
+/// Renders one exact RGBA frame via ffmpeg matching the baking filter chain.
+pub async fn render_frame(req: &FrameRequest) -> Result<RgbaFrame, AppError> {
+    let (w, h) = req.dims;
+    let (target_input, seek_secs, filter) = resolve_render_params(req)?;
+
+    let out = Command::new("ffmpeg")
+        .args([
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-ss",
+            &format!("{seek_secs:.3}"),
+            "-i",
+        ])
+        .arg(&target_input)
+        .args([
+            "-an",
+            "-sn",
+            "-dn",
+            "-vf",
+            &filter,
+            "-frames:v",
+            "1",
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "rgba",
+            "pipe:1",
+        ])
+        .output()
+        .await
+        .map_err(|source| AppError::ProcessSpawn {
+            tool: "ffmpeg".to_string(),
+            source,
+        })?;
+
+    if !out.status.success() {
+        return Err(AppError::ProcessFailed {
+            tool: "ffmpeg".to_string(),
+            code: out.status.code(),
+            stderr: String::from_utf8_lossy(&out.stderr).trim().to_string(),
+        });
+    }
+
+    let expected = (w as usize) * (h as usize) * 4;
+    if out.stdout.len() != expected {
+        return Err(AppError::FrameDecode(format!(
+            "expected {expected} RGBA bytes ({w}x{h}), got {}",
+            out.stdout.len()
+        )));
+    }
+    Ok(RgbaFrame {
+        width: w,
+        height: h,
+        pixels: out.stdout,
+    })
+}
+
+fn resolve_render_params(req: &FrameRequest) -> Result<(PathBuf, f64, String), AppError> {
+    let (w, h) = req.dims;
+    match req.slot {
+        SlotSource::Original => Ok((
+            req.input.clone(),
+            req.timestamp_secs.max(0.0),
+            format!("scale={w}:{h}:flags=bicubic,format=rgba"),
+        )),
+        SlotSource::EncodedSample => {
+            let sample = req.sample_path.clone().ok_or_else(|| {
+                AppError::InvalidOutput("no verified sample clip yet".to_string())
+            })?;
+            Ok((
+                sample,
+                0.0,
+                format!("scale={w}:{h}:flags=bicubic,format=rgba"),
+            ))
+        }
+        SlotSource::Preset(preset) => {
+            let shader_dir = req
+                .shader_dir
+                .as_deref()
+                .ok_or_else(|| AppError::MissingShader(PathBuf::from("~/.config/mpv/shaders")))?;
+            let bundle = build_shader_bundle(shader_dir, preset)?;
+            let cache = shader_cache_dir();
+            let filter = EncodeConfig::libplacebo_filter((w, h), &bundle, Some(&cache), "rgba");
+            Ok((req.input.clone(), req.timestamp_secs.max(0.0), filter))
+        }
+    }
+}
+
+/// Launches external mpv player for 60 fps motion inspection with matching shaders.
+pub fn launch_mpv(
+    input: &Path,
+    timestamp_secs: f64,
+    shader_paths: &[PathBuf],
+) -> Result<(), AppError> {
+    let mut cmd = std::process::Command::new("mpv");
+    cmd.arg(format!("--start={timestamp_secs:.2}"));
+    if !shader_paths.is_empty() {
+        let joined = shader_paths
+            .iter()
+            .map(|p| p.to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+            .join(":");
+        cmd.arg(format!("--glsl-shaders={joined}"));
+    }
+    cmd.arg(input);
+    cmd.spawn().map_err(|source| AppError::ProcessSpawn {
+        tool: "mpv".to_string(),
+        source,
+    })?;
+    Ok(())
+}

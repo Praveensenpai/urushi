@@ -1,0 +1,127 @@
+use std::path::PathBuf;
+
+use crate::domain::preset::ShaderPreset;
+use crate::error::AppError;
+
+/// Parsed startup options for opening Urushi directly to a specific state.
+#[derive(Debug, Default)]
+pub struct LaunchOptions {
+    pub probe_json: bool,
+    pub file: Option<PathBuf>,
+    pub preset: Option<ShaderPreset>,
+    pub timestamp_secs: Option<f64>,
+    pub view: Option<i32>,
+    pub split_ratio: Option<f32>,
+    pub auto_verify_sample: Option<u32>,
+    pub inspector_override: Option<i32>,
+}
+
+pub fn parse_args(args: impl IntoIterator<Item = String>) -> Result<LaunchOptions, AppError> {
+    let mut opts = LaunchOptions::default();
+    let mut iter = args.into_iter();
+    while let Some(arg) = iter.next() {
+        apply_flag(&mut opts, &arg, &mut iter)?;
+    }
+    Ok(opts)
+}
+
+fn apply_flag(
+    opts: &mut LaunchOptions,
+    arg: &str,
+    iter: &mut impl Iterator<Item = String>,
+) -> Result<(), AppError> {
+    match arg {
+        "--probe-json" => opts.probe_json = true,
+        "--file" => opts.file = Some(PathBuf::from(next_value(iter, "--file")?)),
+        "--mode" => opts.preset = Some(parse_mode(&next_value(iter, "--mode")?)?),
+        "--timestamp" => {
+            let secs: f64 = parse_num(&next_value(iter, "--timestamp")?, "--timestamp")?;
+            opts.timestamp_secs = Some(secs.max(0.0));
+        }
+        "--view" => opts.view = Some(parse_view(&next_value(iter, "--view")?)?),
+        "--split" => {
+            let ratio: f32 = parse_num(&next_value(iter, "--split")?, "--split")?;
+            opts.split_ratio = Some(ratio.clamp(0.02, 0.98));
+        }
+        "--verify-sample" => {
+            let secs: u32 = parse_num(&next_value(iter, "--verify-sample")?, "--verify-sample")?;
+            opts.auto_verify_sample = Some(secs.clamp(1, 30));
+        }
+        "--inspector" => {
+            opts.inspector_override = Some(parse_inspector(&next_value(iter, "--inspector")?)?);
+        }
+        "--help" | "-h" => {
+            println!(
+                "urushi [--probe-json] [--file PATH] [--mode 1..6] [--timestamp SECS] [--view compare|batch|preflight] [--split 0..1] [--verify-sample SECS] [--inspector auto|open|hidden]"
+            );
+            std::process::exit(0);
+        }
+        other if !other.starts_with('-') && opts.file.is_none() => {
+            opts.file = Some(PathBuf::from(other));
+        }
+        other => return Err(AppError::InvalidArg(format!("unknown argument: {other}"))),
+    }
+    Ok(())
+}
+
+fn parse_mode(val: &str) -> Result<ShaderPreset, AppError> {
+    let num: u8 = parse_num(val, "--mode")?;
+    ShaderPreset::from_mode_number(num)
+        .ok_or_else(|| AppError::InvalidArg("--mode must be 1..=6".to_string()))
+}
+
+fn parse_view(val: &str) -> Result<i32, AppError> {
+    match val {
+        "compare" => Ok(0),
+        "batch" => Ok(1),
+        "preflight" => Ok(2),
+        _ => Err(AppError::InvalidArg(format!("invalid --view: {val}"))),
+    }
+}
+
+fn parse_inspector(val: &str) -> Result<i32, AppError> {
+    match val {
+        "auto" => Ok(0),
+        "open" => Ok(1),
+        "hidden" => Ok(2),
+        _ => Err(AppError::InvalidArg(format!("invalid --inspector: {val}"))),
+    }
+}
+
+fn parse_num<T: std::str::FromStr>(val: &str, flag: &str) -> Result<T, AppError> {
+    val.parse()
+        .map_err(|_| AppError::InvalidArg(format!("invalid {flag}: {val}")))
+}
+
+fn next_value(iter: &mut impl Iterator<Item = String>, flag: &str) -> Result<String, AppError> {
+    iter.next()
+        .ok_or_else(|| AppError::InvalidArg(format!("missing value for {flag}")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_args;
+    use crate::domain::preset::ShaderPreset;
+
+    #[test]
+    fn parses_launch_flags() {
+        let opts = parse_args(
+            [
+                "--file",
+                "ep01.mkv",
+                "--mode",
+                "6",
+                "--timestamp",
+                "12.5",
+                "--split",
+                "0.35",
+            ]
+            .into_iter()
+            .map(String::from),
+        )
+        .expect("valid flags");
+        assert_eq!(opts.preset, Some(ShaderPreset::Mode6CA));
+        assert_eq!(opts.timestamp_secs, Some(12.5));
+        assert_eq!(opts.split_ratio, Some(0.35));
+    }
+}

@@ -1,0 +1,312 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme, PillButton } from "theme.slint";
+
+export struct ShaderItem {
+    name: string,
+    exists: bool,
+}
+
+export component Inspector inherits Rectangle {
+    in property <int> preset-index: 0;
+    in property <[ShaderItem]> shader-stack;
+    in property <int> resolution-index: 0;
+    in property <int> crf-index: 0;
+    in property <bool> has-sample: false;
+    in property <bool> right-is-sample: false;
+    in property <string> sample-summary: "Run Verify 5s to measure real FPS & size.";
+    in property <string> proj-size-label: "—";
+    in property <string> est-time-label: "—";
+    in property <bool> can-bake: false;
+
+    callback preset-selected(int);
+    callback resolution-selected(int);
+    callback crf-selected(int);
+    callback right-source-toggled(bool);
+    callback add-to-batch();
+
+    width: 288px;
+    horizontal-stretch: 0;
+    background: Theme.surface;
+    border-radius: Theme.radius-card;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    clip: true;
+
+    ScrollView {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        VerticalLayout {
+            padding: 14px;
+            spacing: 10px;
+
+        // Preset selector (HQ Modes 1-6 only)
+        VerticalLayout {
+            spacing: 6px;
+            Text {
+                text: "PRESET (HQ ONLY)";
+                color: Theme.ink-dim;
+                font-size: Theme.font-label;
+                font-weight: 600;
+            }
+            VerticalLayout {
+                spacing: 5px;
+                HorizontalLayout {
+                    spacing: 5px;
+                    PillButton {
+                        horizontal-stretch: 1;
+                        label: "1 · A HQ";
+                        active: root.preset-index == 0;
+                        clicked => { root.preset-selected(0); }
+                    }
+                    PillButton {
+                        horizontal-stretch: 1;
+                        label: "2 · B HQ";
+                        active: root.preset-index == 1;
+                        clicked => { root.preset-selected(1); }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 5px;
+                    PillButton {
+                        horizontal-stretch: 1;
+                        label: "3 · C HQ";
+                        active: root.preset-index == 2;
+                        clicked => { root.preset-selected(2); }
+                    }
+                    PillButton {
+                        horizontal-stretch: 1;
+                        label: "4 · A+A HQ";
+                        active: root.preset-index == 3;
+                        clicked => { root.preset-selected(3); }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 5px;
+                    PillButton {
+                        horizontal-stretch: 1;
+                        label: "5 · B+B HQ";
+                        active: root.preset-index == 4;
+                        clicked => { root.preset-selected(4); }
+                    }
+                    PillButton {
+                        horizontal-stretch: 1;
+                        label: "6 · C+A HQ";
+                        active: root.preset-index == 5;
+                        clicked => { root.preset-selected(5); }
+                    }
+                }
+            }
+        }
+
+        // Verified shader stack
+        VerticalLayout {
+            spacing: 6px;
+            Text {
+                text: "SHADER STACK";
+                color: Theme.ink-dim;
+                font-size: Theme.font-label;
+                font-weight: 600;
+            }
+            Rectangle {
+                background: Theme.canvas;
+                border-radius: 12px;
+                border-width: 1px;
+                border-color: Theme.border-subtle;
+                VerticalLayout {
+                    padding: 9px;
+                    spacing: 4px;
+                    for item in root.shader-stack: HorizontalLayout {
+                        spacing: 6px;
+                        Text {
+                            text: item.exists ? "✓" : "✕";
+                            color: item.exists ? Theme.ink : Theme.ink-dim;
+                            font-size: Theme.font-label;
+                            font-weight: 700;
+                            width: 12px;
+                        }
+                        Text {
+                            text: item.name;
+                            color: item.exists ? Theme.ink-muted : Theme.ink-dim;
+                            font-size: Theme.font-label;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Right comparison slot toggle
+        VerticalLayout {
+            spacing: 6px;
+            Text {
+                text: "RIGHT LAYER";
+                color: Theme.ink-dim;
+                font-size: Theme.font-label;
+                font-weight: 600;
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                PillButton {
+                    horizontal-stretch: 1;
+                    label: "Live Preset";
+                    active: !root.right-is-sample;
+                    clicked => { root.right-source-toggled(false); }
+                }
+                PillButton {
+                    horizontal-stretch: 1;
+                    label: "Baked Sample";
+                    active: root.right-is-sample;
+                    disabled: !root.has-sample;
+                    clicked => { root.right-source-toggled(true); }
+                }
+            }
+        }
+
+        // Output encode card
+        VerticalLayout {
+            spacing: 8px;
+            Text {
+                text: "OUTPUT ENCODE";
+                color: Theme.ink-dim;
+                font-size: Theme.font-label;
+                font-weight: 600;
+            }
+            Rectangle {
+                background: Theme.canvas;
+                border-radius: 12px;
+                border-width: 1px;
+                border-color: Theme.border-subtle;
+                VerticalLayout {
+                    padding: 10px;
+                    spacing: 8px;
+
+                    HorizontalLayout {
+                        Text {
+                            text: "Codec";
+                            color: Theme.ink-muted;
+                            font-size: Theme.font-small;
+                            horizontal-stretch: 1;
+                        }
+                        Text {
+                            text: "libx265 · slow · 10-bit";
+                            color: Theme.ink;
+                            font-size: Theme.font-label;
+                            font-weight: 600;
+                        }
+                    }
+
+                    VerticalLayout {
+                        spacing: 4px;
+                        Text {
+                            text: "Resolution";
+                            color: Theme.ink-muted;
+                            font-size: Theme.font-label;
+                        }
+                        HorizontalLayout {
+                            spacing: 4px;
+                            PillButton {
+                                horizontal-stretch: 1;
+                                label: "1080p";
+                                active: root.resolution-index == 0;
+                                clicked => { root.resolution-selected(0); }
+                            }
+                            PillButton {
+                                horizontal-stretch: 1;
+                                label: "1440p";
+                                active: root.resolution-index == 1;
+                                clicked => { root.resolution-selected(1); }
+                            }
+                            PillButton {
+                                horizontal-stretch: 1;
+                                label: "Src";
+                                active: root.resolution-index == 3;
+                                clicked => { root.resolution-selected(3); }
+                            }
+                        }
+                    }
+
+                    VerticalLayout {
+                        spacing: 4px;
+                        Text {
+                            text: "CRF Quality";
+                            color: Theme.ink-muted;
+                            font-size: Theme.font-label;
+                        }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            PillButton {
+                                horizontal-stretch: 1;
+                                label: "CRF 14";
+                                active: root.crf-index == 0;
+                                clicked => { root.crf-selected(0); }
+                            }
+                            PillButton {
+                                horizontal-stretch: 1;
+                                label: "CRF 16";
+                                active: root.crf-index == 1;
+                                clicked => { root.crf-selected(1); }
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: root.sample-summary;
+                        color: Theme.ink-dim;
+                        font-size: Theme.font-label;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+
+        Rectangle { vertical-stretch: 1; }
+
+        // Projection footer & primary CTA
+        HorizontalLayout {
+            VerticalLayout {
+                horizontal-stretch: 1;
+                Text {
+                    text: "EST. 24 MIN EP";
+                    color: Theme.ink-dim;
+                    font-size: 10px;
+                    font-weight: 600;
+                }
+                Text {
+                    text: root.est-time-label;
+                    color: Theme.ink;
+                    font-size: Theme.font-small;
+                    font-weight: 600;
+                }
+            }
+            VerticalLayout {
+                alignment: end;
+                Text {
+                    text: "EST. SIZE";
+                    color: Theme.ink-dim;
+                    font-size: 10px;
+                    font-weight: 600;
+                    horizontal-alignment: right;
+                }
+                Text {
+                    text: root.proj-size-label;
+                    color: Theme.ink;
+                    font-size: Theme.font-small;
+                    font-weight: 600;
+                    horizontal-alignment: right;
+                }
+            }
+        }
+
+        PillButton {
+            label: "Add to Batch";
+            primary: true;
+            disabled: !root.can-bake;
+            height: 34px;
+            clicked => { root.add-to-batch(); }
+        }
+        }
+    }
+}
