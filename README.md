@@ -53,7 +53,16 @@ brew install ffmpeg-full mpv
 [![Download macOS arm64](https://img.shields.io/badge/Download-macOS_arm64-303030?style=for-the-badge&logo=apple)](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-macos-arm64.tar.gz)
 [![Download macOS x86_64](https://img.shields.io/badge/Download-macOS_x86__64-303030?style=for-the-badge&logo=apple)](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-macos-x86_64.tar.gz)
 
-Extract the archive and place `urushi` on your PATH, or install into `~/.local/bin`:
+Install the matching prebuilt binary for Linux x86_64, macOS arm64, or macOS x86_64:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Praveensenpai/urushi/main/install.sh | bash
+```
+
+It detects your OS and CPU, verifies the SHA-256 checksum, installs to `~/.local/bin/urushi` (no `sudo` needed), and clears the macOS quarantine flag automatically. Pass `--dir PATH` or `--version vX.Y.Z` to customize.
+
+<details>
+<summary>Manual install commands</summary>
 
 ```bash
 # Linux x86_64
@@ -67,6 +76,8 @@ mkdir -p ~/.local/bin && curl -fsSL https://github.com/Praveensenpai/urushi/rele
 ```
 
 For `/usr/local/bin` on macOS, use `sudo tar -xz -C /usr/local/bin`. If macOS blocks the unsigned binary, run `xattr -d com.apple.quarantine ~/.local/bin/urushi` (or `/usr/local/bin/urushi`).
+
+</details>
 
 Launch it directly or open a file from the terminal.
 
