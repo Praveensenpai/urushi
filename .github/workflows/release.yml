@@ -9,32 +9,15 @@ permissions:
   contents: write
 
 jobs:
-  build:
-    name: Build (${{ matrix.asset }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-            asset: urushi-x86_64-linux.tar.gz
-            native: true
-          - os: macos-15
-            target: aarch64-apple-darwin
-            asset: urushi-macos-arm64.tar.gz
-            native: true
-          - os: macos-15
-            target: x86_64-apple-darwin
-            asset: urushi-macos-x86_64.tar.gz
-            native: false
+  build-linux:
+    name: Build (urushi-x86_64-linux.tar.gz)
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Install Linux build dependencies
-        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -48,51 +31,97 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: x86_64-unknown-linux-gnu
           components: clippy, rustfmt
 
       - name: Setup Rust Cache
         uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ matrix.target }}
+          key: x86_64-unknown-linux-gnu
           cache-all-crates: "true"
 
       - name: Format & Clippy Check
-        if: matrix.native
         run: |
           cargo fmt --check
           cargo clippy --all-targets -- -D warnings
 
       - name: Run Test Suite
-        if: matrix.native
         run: cargo test --all-targets
 
       - name: Build release binary
-        run: cargo build --release --target ${{ matrix.target }}
+        run: cargo build --release --target x86_64-unknown-linux-gnu
 
       - name: Package archive & compute checksums
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p dist
-          cp "target/${{ matrix.target }}/release/urushi" urushi
-          COPYFILE_DISABLE=1 tar -czf "dist/${{ matrix.asset }}" urushi
+          cp "target/x86_64-unknown-linux-gnu/release/urushi" urushi
+          tar -czf "dist/urushi-x86_64-linux.tar.gz" urushi
           cd dist
-          if command -v sha256sum >/dev/null 2>&1; then
-            sha256sum "${{ matrix.asset }}" > "${{ matrix.asset }}.sha256"
-          else
-            shasum -a 256 "${{ matrix.asset }}" > "${{ matrix.asset }}.sha256"
-          fi
+          sha256sum "urushi-x86_64-linux.tar.gz" > "urushi-x86_64-linux.tar.gz.sha256"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: release-${{ matrix.target }}
+          name: release-linux
+          path: dist/*
+
+  build-macos:
+    name: Build (macOS arm64 & x86_64)
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+          components: clippy, rustfmt
+
+      - name: Setup Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: macos-universal
+          cache-all-crates: "true"
+
+      - name: Format & Clippy Check
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+
+      - name: Run Test Suite
+        run: cargo test --all-targets
+
+      - name: Build macOS release binaries
+        run: |
+          cargo build --release --target aarch64-apple-darwin
+          cargo build --release --target x86_64-apple-darwin
+
+      - name: Package archives & compute checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp "target/aarch64-apple-darwin/release/urushi" urushi
+          COPYFILE_DISABLE=1 tar -czf "dist/urushi-macos-arm64.tar.gz" urushi
+          cp "target/x86_64-apple-darwin/release/urushi" urushi
+          COPYFILE_DISABLE=1 tar -czf "dist/urushi-macos-x86_64.tar.gz" urushi
+          cd dist
+          shasum -a 256 "urushi-macos-arm64.tar.gz" > "urushi-macos-arm64.tar.gz.sha256"
+          shasum -a 256 "urushi-macos-x86_64.tar.gz" > "urushi-macos-x86_64.tar.gz.sha256"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
           path: dist/*
 
   publish:
     name: Publish Release Assets
-    needs: build
+    needs: [build-linux, build-macos]
     runs-on: ubuntu-latest
 
     steps:
