@@ -248,7 +248,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   async fn run_preflight (shader_override : Option < & Path >) -> ProbeReport
   ```
 
-### `src/infra/shaders.rs` (Role: infra, Lines: 69)
+### `src/infra/shaders.rs` (Role: infra, Lines: 177)
 - **Responsibility**: Core infra logic in src/infra/shaders.rs
 - **Imports**: use std :: fs , use std :: path :: { Path , PathBuf } , use crate :: domain :: preset :: ShaderPreset , use crate :: error :: AppError 
 - **Public Functions & Signatures**:

@@ -33,8 +33,8 @@ The centered tabs stay in place as you change views. Blue outlines mark selected
 
 - `ffmpeg` with `libplacebo` and `libx265`
 - `ffprobe`
-- Anime4K `.glsl` shaders in `~/.config/mpv/shaders`
 - Optional: `mpv` for live motion playback
+- Anime4K HQ shaders are bundled (custom shaders in `~/.config/mpv/shaders` or `~/Library/Application Support/mpv/shaders` are still used if all 10 are present)
 
 Arch Linux:
 
