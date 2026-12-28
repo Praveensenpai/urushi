@@ -15,6 +15,10 @@
 
 The centered tabs stay in place as you change views. Blue outlines mark selected options. The Inspector button toggles the side panel and opens a full-width panel on smaller windows.
 
+### Empty state
+
+![Empty state before opening a video](assets/empty.png)
+
 ### Split comparison (Live Preset)
 
 ![Split comparison with Live Preset Mode A HQ](assets/compare.png)
@@ -22,14 +26,6 @@ The centered tabs stay in place as you change views. Blue outlines mark selected
 ### Verify 5s result (Original & Estimated size)
 
 ![Completed Verify 5s sample showing Original size, Estimated size, and 24-minute estimate](assets/verify.png)
-
-### Verify 5s in progress
-
-![Live Verify 5s encoding progress and Cancel button](assets/verify_progress.png)
-
-### Mode 6 · C+A HQ preset
-
-![Split comparison using Mode 6 C+A HQ shader stack](assets/compare_mode6.png)
 
 ### Full-width viewport (Inspector hidden)
 
