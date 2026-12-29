@@ -1,7 +1,7 @@
 use std::path::Path;
 
+use super::tools::async_command;
 use serde_json::Value;
-use tokio::process::Command;
 
 use crate::error::AppError;
 
@@ -39,7 +39,7 @@ pub async fn probe_media(path: &Path) -> Result<MediaInfo, AppError> {
 }
 
 async fn read_media(path: &Path) -> Result<MediaInfo, AppError> {
-    let out = Command::new("ffprobe")
+    let out = async_command("ffprobe")
         .kill_on_drop(true)
         .args([
             "-v",

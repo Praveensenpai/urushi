@@ -26,7 +26,7 @@ Use the ArtCraft Studio home screen supplied by the user as the reference for bo
 
 ## App icon
 
-Use `assets/urushi.svg` for the header, window, Linux launcher and README. The blue U wraps around an off-white play triangle. A teal cut separates the tip of the right stroke. Keep the header icon at 32 logical pixels and use the matching multi-size `assets/urushi.icns` in the macOS bundle.
+Use `assets/urushi.svg` for the header, window, Linux launcher and README. The blue U wraps around an off-white play triangle. A teal cut separates the tip of the right stroke. Keep the header icon at 32 logical pixels and use the matching multi-size `assets/urushi.icns` in the macOS bundle. Embed the matching multi-size `assets/urushi.ico` in the Windows executable.
 
 ## Components
 

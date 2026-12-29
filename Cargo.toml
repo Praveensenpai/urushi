@@ -1,6 +1,6 @@
 [package]
 name = "urushi"
-version = "0.1.8"
+version = "0.1.9"
 edition = "2024"
 description = "Minimal desktop GUI for baking Anime4K HQ shaders into video files via ffmpeg + libplacebo"
 license = "MIT"
@@ -27,6 +27,9 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 [build-dependencies]
 slint-build = "1.19"
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = { version = "0.1", default-features = false }
 
 [profile.dev]
 debug = "line-tables-only"

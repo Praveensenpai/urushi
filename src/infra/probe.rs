@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use tokio::process::Command;
+use super::tools::{async_command, shader_command};
 
 use crate::domain::preset::ShaderPreset;
 use crate::domain::probe::{
@@ -57,7 +57,14 @@ fn record_version(
 }
 
 async fn probe_command(tool: &str, args: &[&str]) -> std::io::Result<std::process::Output> {
-    let mut cmd = Command::new(tool);
+    run_probe(async_command(tool), args).await
+}
+
+async fn run_probe(
+    mut cmd: tokio::process::Command,
+    args: &[&str],
+) -> std::io::Result<std::process::Output> {
+    let tool = cmd.as_std().get_program().to_string_lossy().into_owned();
     cmd.args(args)
         .kill_on_drop(true)
         .stdin(std::process::Stdio::null());
@@ -118,8 +125,8 @@ async fn probe_libplacebo(report: &mut ProbeReport) {
 }
 
 async fn run_libplacebo_test_frame() -> (bool, String, String, String) {
-    let test = probe_command(
-        "ffmpeg",
+    let test = run_probe(
+        shader_command(),
         &[
             "-hide_banner",
             "-loglevel",

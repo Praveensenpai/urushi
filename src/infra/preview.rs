@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 
-use tokio::process::Command;
+use super::tools::{async_command, shader_command};
 
 use crate::domain::compare::SlotSource;
 use crate::domain::config::EncodeConfig;
@@ -82,10 +82,13 @@ impl FrameRequest {
 
 /// Renders one exact RGBA frame via ffmpeg matching the baking filter chain.
 pub async fn render_frame(req: &FrameRequest) -> Result<RgbaFrame, AppError> {
-    let (w, h) = req.dims;
     let (target_input, seek_secs, filter) = resolve_render_params(req)?;
 
-    let out = Command::new("ffmpeg")
+    let mut command = match req.slot {
+        SlotSource::Preset(_) => shader_command(),
+        _ => async_command("ffmpeg"),
+    };
+    let out = command
         .kill_on_drop(true)
         .args([
             "-hide_banner",
@@ -117,6 +120,10 @@ pub async fn render_frame(req: &FrameRequest) -> Result<RgbaFrame, AppError> {
             source,
         })?;
 
+    decode_output(out, req.dims)
+}
+
+fn decode_output(out: std::process::Output, (w, h): (u32, u32)) -> Result<RgbaFrame, AppError> {
     if !out.status.success() {
         return Err(AppError::ProcessFailed {
             tool: "ffmpeg".to_string(),
@@ -177,14 +184,14 @@ pub fn launch_mpv(
     timestamp_secs: f64,
     shader_paths: &[PathBuf],
 ) -> Result<(), AppError> {
-    let mut cmd = std::process::Command::new("mpv");
+    let mut cmd = super::tools::command("mpv");
     cmd.arg(format!("--start={timestamp_secs:.2}"));
     if !shader_paths.is_empty() {
         let joined = shader_paths
             .iter()
             .map(|p| p.to_string_lossy().into_owned())
             .collect::<Vec<_>>()
-            .join(":");
+            .join(if cfg!(windows) { ";" } else { ":" });
         cmd.arg(format!("--glsl-shaders={joined}"));
     }
     cmd.arg("--").arg(input);

@@ -136,18 +136,21 @@ pub struct EncodeRequest<'a> {
 impl EncodeConfig {
     /// Escapes a filesystem path for use inside an ffmpeg filter option value.
     pub fn escape_filter_path(path: &Path) -> String {
-        let raw = path.to_string_lossy();
-        let mut out = String::with_capacity(raw.len() + 8);
-        for ch in raw.chars() {
-            match ch {
-                '\\' | ':' | '\'' | ',' | ';' | '[' | ']' => {
+        // FFmpeg parses the filter graph first, then the option list. Escape inside out.
+        fn escape(raw: &str, special: &str) -> String {
+            let mut out = String::with_capacity(raw.len() + 8);
+            for ch in raw.chars() {
+                if special.contains(ch) {
                     out.push('\\');
-                    out.push(ch);
                 }
-                _ => out.push(ch),
+                out.push(ch);
             }
+            out
         }
-        out
+        let raw = path.to_string_lossy();
+        #[cfg(windows)]
+        let raw = raw.replace('\\', "/");
+        escape(&escape(&raw, "\\':"), "\\',;[]")
     }
 
     /// Builds the libplacebo video filter string shared by preview and final encode.
@@ -265,6 +268,15 @@ mod tests {
     use std::path::Path;
 
     use super::{CrfChoice, EncodeConfig, EncodeRequest, ResolutionTarget};
+
+    #[test]
+    fn escapes_drive_letters_and_filter_delimiters() {
+        let path = Path::new("C:/O'Neil/One, Two/[A].glsl");
+        assert_eq!(
+            EncodeConfig::escape_filter_path(path),
+            r"C\\:/O\\\'Neil/One\, Two/\[A\].glsl"
+        );
+    }
 
     #[test]
     fn encode_args_lock_libx265_slow_10bit_and_stream_copy() {

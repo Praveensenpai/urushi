@@ -4,3 +4,4 @@ pub mod preview;
 pub mod probe;
 pub mod shaders;
 pub mod storage;
+pub mod tools;

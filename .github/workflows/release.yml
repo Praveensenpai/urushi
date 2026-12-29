@@ -119,9 +119,37 @@ jobs:
           name: release-macos
           path: dist/*
 
+  build-windows:
+    name: Windows x64 portable ZIP
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: windows-x64
+          cache-all-crates: "true"
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked --all-targets
+      - run: cargo build --locked --release
+      - name: Package Windows tools and verify a sample from the extracted ZIP
+        shell: pwsh
+        run: ./.github/scripts/windows-package.ps1 -Binary target/release/urushi.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: dist/*
+          compression-level: 0
+          if-no-files-found: error
+
   publish:
     name: Publish Release Assets
-    needs: [build-linux, build-macos]
+    needs: [build-linux, build-macos, build-windows]
     runs-on: ubuntu-latest
 
     steps:

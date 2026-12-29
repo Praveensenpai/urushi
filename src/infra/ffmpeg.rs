@@ -1,8 +1,8 @@
 use std::path::Path;
 use std::process::Stdio;
 
+use super::tools::shader_command;
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader};
-use tokio::process::Command;
 use tokio::sync::{mpsc, watch};
 
 use crate::domain::format::parse_ffmpeg_time;
@@ -16,7 +16,7 @@ pub async fn run_ffmpeg_with_progress(
     progress_tx: mpsc::Sender<JobProgress>,
     mut cancel_rx: watch::Receiver<bool>,
 ) -> Result<(), AppError> {
-    let mut child = Command::new("ffmpeg")
+    let mut child = shader_command()
         .args(args)
         .kill_on_drop(true)
         .stdin(Stdio::null())

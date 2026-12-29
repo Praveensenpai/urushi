@@ -11,7 +11,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 - **Primary Language**: Rust 2024 edition
 - **Architectural Paradigm**: Slint desktop (app/, domain/, service/, infra/, ui/)
 - **Hard Constraints**: <400 lines/file, <60 lines/fn, zero production unwrap(), 0 warnings.
-- **Target Distribution**: Linux x86_64 and macOS arm64/x86_64 binaries
+- **Target Distribution**: Linux x86_64, macOS arm64/x86_64 and Windows x64 with FFmpeg tools
 
 ## 3. Module & Interface Skeleton
 
@@ -89,7 +89,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn clamp_split (ratio : f32) -> f32
   ```
 
-### `src/domain/config.rs` (Role: domain, Lines: 334)
+### `src/domain/config.rs` (Role: domain, Lines: 346)
 - **Responsibility**: Core domain logic in src/domain/config.rs
 - **Imports**: use std :: path :: { Path , PathBuf } , use serde :: { Deserialize , Serialize } , use crate :: domain :: preset :: ShaderPreset
 - **Types & Enums**:
@@ -143,7 +143,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn unique_shader_files () -> Vec < & 'static str >
   ```
 
-### `src/domain/probe.rs` (Role: domain, Lines: 133)
+### `src/domain/probe.rs` (Role: domain, Lines: 144)
 - **Responsibility**: Core domain logic in src/domain/probe.rs
 - **Imports**: use std :: path :: PathBuf , use serde :: { Deserialize , Serialize } , use crate :: domain :: preset :: ShaderPreset
 - **Types & Enums**:
@@ -199,7 +199,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 
 ### `src/infra/ffmpeg.rs` (Role: infra, Lines: 176)
 - **Responsibility**: Core infra logic in src/infra/ffmpeg.rs
-- **Imports**: use std :: path :: Path , use std :: process :: Stdio , use tokio :: io :: { AsyncBufReadExt , AsyncRead , AsyncReadExt , BufReader } , use tokio :: process :: Command , use tokio :: sync :: { mpsc , watch } , use crate :: domain :: format :: parse_ffmpeg_time , use crate :: domain :: queue :: JobProgress , use crate :: error :: AppError
+- **Imports**: use std :: path :: Path , use std :: process :: Stdio , use super :: tools :: shader_command , use tokio :: io :: { AsyncBufReadExt , AsyncRead , AsyncReadExt , BufReader } , use tokio :: sync :: { mpsc , watch } , use crate :: domain :: format :: parse_ffmpeg_time , use crate :: domain :: queue :: JobProgress , use crate :: error :: AppError
 - **Public Functions & Signatures**:
   ```rust
   async fn run_ffmpeg_with_progress (args : & [String] , total_frames : u64 , progress_tx : mpsc :: Sender < JobProgress > , mut cancel_rx : watch :: Receiver < bool > ,) -> Result < () , AppError >
@@ -209,7 +209,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 
 ### `src/infra/ffprobe.rs` (Role: infra, Lines: 271)
 - **Responsibility**: Core infra logic in src/infra/ffprobe.rs
-- **Imports**: use std :: path :: Path , use serde_json :: Value , use tokio :: process :: Command , use crate :: error :: AppError
+- **Imports**: use std :: path :: Path , use super :: tools :: async_command , use serde_json :: Value , use crate :: error :: AppError
 - **Types & Enums**:
   ```rust
   pub struct MediaInfo
@@ -221,9 +221,9 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   async fn verify_encoded_output (source : & MediaInfo , output_path : & Path , dims : (u32 , u32) ,) -> Result < MediaInfo , AppError >
   ```
 
-### `src/infra/preview.rs` (Role: infra, Lines: 199)
+### `src/infra/preview.rs` (Role: infra, Lines: 206)
 - **Responsibility**: Core infra logic in src/infra/preview.rs
-- **Imports**: use std :: collections :: VecDeque , use std :: path :: { Path , PathBuf } , use tokio :: process :: Command , use crate :: domain :: compare :: SlotSource , use crate :: domain :: config :: EncodeConfig , use crate :: error :: AppError , use crate :: infra :: shaders :: { build_shader_bundle , shader_cache_dir }
+- **Imports**: use std :: collections :: VecDeque , use std :: path :: { Path , PathBuf } , use super :: tools :: { async_command , shader_command } , use crate :: domain :: compare :: SlotSource , use crate :: domain :: config :: EncodeConfig , use crate :: error :: AppError , use crate :: infra :: shaders :: { build_shader_bundle , shader_cache_dir }
 - **Types & Enums**:
   ```rust
   pub struct RgbaFrame
@@ -240,9 +240,9 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn launch_mpv (input : & Path , timestamp_secs : f64 , shader_paths : & [PathBuf] ,) -> Result < () , AppError >
   ```
 
-### `src/infra/probe.rs` (Role: infra, Lines: 348)
+### `src/infra/probe.rs` (Role: infra, Lines: 355)
 - **Responsibility**: Core infra logic in src/infra/probe.rs
-- **Imports**: use std :: path :: { Path , PathBuf } , use tokio :: process :: Command , use crate :: domain :: preset :: ShaderPreset , use crate :: domain :: probe :: { CheckStatus , EncoderProbe , ProbeCheck , ProbeReport , ShaderAvailability , } , use crate :: infra :: shaders :: discover_shader_dir
+- **Imports**: use std :: path :: { Path , PathBuf } , use super :: tools :: { async_command , shader_command } , use crate :: domain :: preset :: ShaderPreset , use crate :: domain :: probe :: { CheckStatus , EncoderProbe , ProbeCheck , ProbeReport , ShaderAvailability , } , use crate :: infra :: shaders :: discover_shader_dir
 - **Public Functions & Signatures**:
   ```rust
   async fn run_preflight (shader_override : Option < & Path >) -> ProbeReport
@@ -269,10 +269,20 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn save_queue (items : & [QueueItem]) -> Result < () , AppError >
   ```
 
-### `src/infra.rs` (Role: infra, Lines: 6)
+### `src/infra/tools.rs` (Role: infra, Lines: 39)
+- **Responsibility**: Core infra logic in src/infra/tools.rs
+- **Imports**: use std :: process :: Command
+- **Public Functions & Signatures**:
+  ```rust
+  fn command (tool : & str) -> Command
+  fn async_command (tool : & str) -> tokio :: process :: Command
+  fn shader_command () -> tokio :: process :: Command
+  ```
+
+### `src/infra.rs` (Role: infra, Lines: 7)
 - **Responsibility**: Core infra logic in src/infra.rs
 
-### `src/main.rs` (Role: general, Lines: 45)
+### `src/main.rs` (Role: general, Lines: 47)
 - **Responsibility**: Core general logic in src/main.rs
 - **Imports**: use std :: sync :: { Arc , Mutex } , use app :: { AppState , bind_and_start , cli } , use error :: AppError , use infra :: probe :: run_preflight
 

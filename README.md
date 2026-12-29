@@ -7,6 +7,7 @@
 **Bake Anime4K HQ shaders permanently into anime files so playback stays smooth and cool on battery.**
 
 [![Latest Release](https://img.shields.io/github/v/release/Praveensenpai/urushi?style=for-the-badge&color=74AAFF)](https://github.com/Praveensenpai/urushi/releases/latest)
+[![Platform Windows](https://img.shields.io/badge/Windows-x64-74AAFF?style=for-the-badge)](#windows-x64)
 [![Platform Linux](https://img.shields.io/badge/Linux-x86__64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](#requirements)
 [![Platform macOS](https://img.shields.io/badge/macOS-arm64_%7C_x86__64-ffffff?style=for-the-badge&logo=apple&logoColor=black)](#requirements)
 [![Built with Rust](https://img.shields.io/badge/Rust-Slint_GUI-DEA584?style=for-the-badge&logo=rust&logoColor=1e1e2e)](#quick-start)
@@ -67,6 +68,10 @@ At **200%** or **400%**, drag the picture to see any corner. Both views move tog
 
 ## Requirements
 
+**Windows x64** includes FFmpeg and ffprobe. Extract the ZIP and keep both tools beside Urushi.exe. You need a Vulkan-capable GPU and an up-to-date graphics driver. The app is unsigned. [Windows setup and notices](WINDOWS.md) cover the bundled tools.
+
+**Linux and macOS** need the following tools.
+
 - `ffmpeg` with `libplacebo` and `libx265`
 - `ffprobe`
 - Optional: `mpv` for live motion playback
@@ -86,11 +91,20 @@ brew install ffmpeg-full mpv
 
 ## Quick start
 
+[![Download Windows x64 ZIP](https://img.shields.io/badge/Download-Windows_x64_ZIP-74AAFF?style=for-the-badge)](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-windows-x86_64.zip)
 [![Download Linux x86_64](https://img.shields.io/badge/Download-Linux_x86__64-303030?style=for-the-badge&logo=linux)](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-x86_64-linux.tar.gz)
 [![Download macOS arm64](https://img.shields.io/badge/Download-macOS_arm64-303030?style=for-the-badge&logo=apple)](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-macos-arm64.tar.gz)
 [![Download macOS x86_64](https://img.shields.io/badge/Download-macOS_x86__64-303030?style=for-the-badge&logo=apple)](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-macos-x86_64.tar.gz)
 
-Install the matching prebuilt binary for Linux x86_64, macOS arm64, or macOS x86_64:
+### Windows x64
+
+1. Download the Windows ZIP and [its SHA-256 checksum](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-windows-x86_64.zip.sha256). Compare the hash using `Get-FileHash .\urushi-windows-x86_64.zip` in PowerShell.
+2. Choose **Extract All** and open **Urushi.exe** in the extracted folder. You can move the folder as a unit.
+3. Open **Preflight** to check the GPU. The ZIP includes FFmpeg, ffprobe and the Anime4K HQ shaders. Only the optional mpv playback button needs a separate player.
+
+### Linux and macOS
+
+Install the matching prebuilt binary for Linux x86_64, macOS arm64, or macOS x86_64.
 
 ```bash
 curl -fsSL -H 'Accept: application/vnd.github.raw+json' https://api.github.com/repos/Praveensenpai/urushi/contents/install.sh | bash
@@ -115,6 +129,8 @@ mkdir -p ~/.local/bin && curl -fsSL https://github.com/Praveensenpai/urushi/rele
 For `/usr/local/bin` on macOS, use `sudo tar -xz -C /usr/local/bin`. If macOS blocks the unsigned binary, run `xattr -d com.apple.quarantine ~/.local/bin/urushi` (or `/usr/local/bin/urushi`).
 
 </details>
+
+### Compare and encode
 
 Launch it directly or open a file from the terminal.
 
@@ -155,4 +171,4 @@ All outputs use `libx265 -preset slow -pix_fmt yuv420p10le` with lossless stream
 
 ## License
 
-MIT License.
+Urushi uses the MIT License. The bundled Anime4K shaders have [their own notice](shaders/LICENSE-Anime4K.txt). The Windows ZIP includes unmodified GPLv3 FFmpeg tools from [Gyan’s 9.1 full build](https://github.com/GyanD/codexffmpeg/releases/tag/9.1). The [matching FFmpeg source](https://github.com/Praveensenpai/urushi/releases/latest/download/ffmpeg-9.1-source.tar.gz) and checksum are provided separately.
