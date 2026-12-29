@@ -19,6 +19,25 @@ export component CompareView inherits Rectangle {
     property <float> zoom-scale: zoom-index == 2 ? 2.0 : (zoom-index == 3 ? 4.0 : 1.0);
     property <length> eff-split-x: viewport.width * (peek-original ? 1.0 : split-ratio);
 
+    // Use the fitted video bounds, excluding letterbox bars, for both layers.
+    property <length> pane-width: compare-mode == 1 ? (viewport.width - 6px) / 2 : viewport.width;
+    property <float> aspect: Math.max(1, left-image.width) / Math.max(1, left-image.height);
+    property <length> video-width: Math.min(pane-width, viewport.height * aspect) * zoom-scale;
+    property <length> video-height: video-width / aspect;
+    property <length> travel-x: Math.max(0px, video-width - pane-width);
+    property <length> travel-y: Math.max(0px, video-height - viewport.height);
+    property <float> pan-x: 0;
+    property <float> pan-y: 0;
+    property <length> image-x: (pane-width - video-width) / 2 + pan-x * travel-x;
+    property <length> image-y: (viewport.height - video-height) / 2 + pan-y * travel-y;
+
+    function center-image() {
+        pan-x = 0;
+        pan-y = 0;
+    }
+    changed zoom-index => { if root.zoom-scale == 1 { root.center-image(); } }
+    changed has-frame => { if !root.has-frame { root.center-image(); } }
+
     background: Theme.header;
     border-radius: Theme.radius-card;
     border-width: 1px;
@@ -72,10 +91,10 @@ export component CompareView inherits Rectangle {
             // Right/base layer (Shaded or Encoded Sample)
             Image {
                 source: root.right-image;
-                width: parent.width * root.zoom-scale;
-                height: parent.height * root.zoom-scale;
-                x: (parent.width - self.width) / 2;
-                y: (parent.height - self.height) / 2;
+                width: root.video-width;
+                height: root.video-height;
+                x: root.image-x;
+                y: root.image-y;
                 image-fit: contain;
             }
 
@@ -89,10 +108,10 @@ export component CompareView inherits Rectangle {
 
                 Image {
                     source: root.left-image;
-                    width: viewport.width * root.zoom-scale;
-                    height: viewport.height * root.zoom-scale;
-                    x: (viewport.width - self.width) / 2;
-                    y: (viewport.height - self.height) / 2;
+                    width: root.video-width;
+                    height: root.video-height;
+                    x: root.image-x;
+                    y: root.image-y;
                     image-fit: contain;
                 }
             }
@@ -123,24 +142,6 @@ export component CompareView inherits Rectangle {
                     vertical-alignment: center;
                 }
             }
-
-            // Drag interaction overlay (above image, below floating pills)
-            drag_area := TouchArea {
-                mouse-cursor: ew-resize;
-                moved => {
-                    if self.pressed && viewport.width > 1px {
-                        root.split-ratio = Math.max(0.02, Math.min(0.98, self.mouse-x / viewport.width));
-                    }
-                }
-                pointer-event(ev) => {
-                    if ev.kind == PointerEventKind.down && viewport.width > 1px {
-                        root.split-ratio = Math.max(0.02, Math.min(0.98, self.mouse-x / viewport.width));
-                    }
-                }
-                double-clicked => {
-                    root.split-ratio = 0.5;
-                }
-            }
         }
 
         // Side-by-side mode
@@ -152,10 +153,10 @@ export component CompareView inherits Rectangle {
                 background: root.has-frame ? Theme.black : Theme.canvas;
                 Image {
                     source: root.left-image;
-                    width: parent.width * root.zoom-scale;
-                    height: parent.height * root.zoom-scale;
-                    x: (parent.width - self.width) / 2;
-                    y: (parent.height - self.height) / 2;
+                    width: root.video-width;
+                    height: root.video-height;
+                    x: root.image-x;
+                    y: root.image-y;
                     image-fit: contain;
                 }
             }
@@ -169,10 +170,10 @@ export component CompareView inherits Rectangle {
                 background: root.has-frame ? Theme.black : Theme.canvas;
                 Image {
                     source: root.right-image;
-                    width: parent.width * root.zoom-scale;
-                    height: parent.height * root.zoom-scale;
-                    x: (parent.width - self.width) / 2;
-                    y: (parent.height - self.height) / 2;
+                    width: root.video-width;
+                    height: root.video-height;
+                    x: root.image-x;
+                    y: root.image-y;
                     image-fit: contain;
                 }
             }
@@ -181,21 +182,61 @@ export component CompareView inherits Rectangle {
         // Left only
         if root.has-frame && root.compare-mode == 2: Image {
             source: root.left-image;
-            width: parent.width * root.zoom-scale;
-            height: parent.height * root.zoom-scale;
-            x: (parent.width - self.width) / 2;
-            y: (parent.height - self.height) / 2;
+            width: root.video-width;
+            height: root.video-height;
+            x: root.image-x;
+            y: root.image-y;
             image-fit: contain;
         }
 
         // Right only
         if root.has-frame && root.compare-mode == 3: Image {
             source: root.right-image;
-            width: parent.width * root.zoom-scale;
-            height: parent.height * root.zoom-scale;
-            x: (parent.width - self.width) / 2;
-            y: (parent.height - self.height) / 2;
+            width: root.video-width;
+            height: root.video-height;
+            x: root.image-x;
+            y: root.image-y;
             image-fit: contain;
+        }
+
+        // Choose the gesture once on press, so crossing the divider keeps panning.
+        if root.has-frame: TouchArea {
+            property <bool> near-divider: root.compare-mode == 0 && !root.peek-original
+                && (root.zoom-scale == 1 || Math.abs(self.mouse-x - root.eff-split-x) <= 16px);
+            property <bool> dividing;
+            property <float> start-x;
+            property <float> start-y;
+            mouse-cursor: (self.pressed ? self.dividing : self.near-divider) ? MouseCursor.ew-resize
+                : root.zoom-scale == 1 ? MouseCursor.default
+                : self.pressed ? MouseCursor.grabbing : MouseCursor.grab;
+
+            function move-divider() {
+                root.split-ratio = Math.max(0.02, Math.min(0.98, self.mouse-x / viewport.width));
+            }
+            pointer-event(ev) => {
+                if ev.kind == PointerEventKind.down {
+                    self.dividing = self.near-divider;
+                    self.start-x = root.pan-x;
+                    self.start-y = root.pan-y;
+                    if self.dividing { self.move-divider(); }
+                }
+            }
+            moved => {
+                if self.pressed && self.dividing {
+                    self.move-divider();
+                } else if self.pressed && root.zoom-scale > 1 {
+                    if root.travel-x > 0px {
+                        root.pan-x = Math.max(-0.5, Math.min(0.5, self.start-x + (self.mouse-x - self.pressed-x) / root.travel-x));
+                    }
+                    if root.travel-y > 0px {
+                        root.pan-y = Math.max(-0.5, Math.min(0.5, self.start-y + (self.mouse-y - self.pressed-y) / root.travel-y));
+                    }
+                }
+            }
+            double-clicked => {
+                if self.dividing { root.split-ratio = 0.5; }
+                else { root.center-image(); }
+            }
         }
 
         // Top-left floating label
@@ -267,6 +308,22 @@ export component CompareView inherits Rectangle {
                     overflow: elide;
                     vertical-alignment: center;
                 }
+            }
+        }
+
+        if root.has-frame && root.zoom-scale > 1 && root.pan-x == 0 && root.pan-y == 0: Rectangle {
+            x: 12px;
+            y: parent.height - 41px;
+            width: 91px;
+            height: 26px;
+            border-radius: Theme.radius-control;
+            background: Theme.chip-bg;
+            Text {
+                text: "Drag to pan";
+                font-size: Theme.font-label;
+                color: Theme.ink;
+                horizontal-alignment: center;
+                vertical-alignment: center;
             }
         }
 

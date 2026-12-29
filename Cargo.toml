@@ -1,6 +1,6 @@
 [package]
 name = "urushi"
-version = "0.1.7"
+version = "0.1.8"
 edition = "2024"
 description = "Minimal desktop GUI for baking Anime4K HQ shaders into video files via ffmpeg + libplacebo"
 license = "MIT"

@@ -31,6 +31,8 @@ The centered tabs stay in place as you change views. Blue outlines mark selected
 
 ### Zoomed detail (200%)
 
+At **200%** or **400%**, drag the picture to see any corner. Both views move together. In Split, grab the white line to move the divider. Double-click the picture to recenter it, or choose **Fit** to see the whole frame.
+
 ![200% zoomed split comparison showing linework detail](assets/compare_zoom.png)
 
 ### Verify 5s result (Original & Estimated size)
@@ -57,7 +59,7 @@ The centered tabs stay in place as you change views. Blue outlines mark selected
 
 | | Feature | What it does |
 | :---: | :--- | :--- |
-| <img src="https://api.iconify.design/lucide/columns-2.svg?color=%23e8eaed" width="16" height="16" /> | **Split Comparison** | Drag the split, switch to side-by-side or isolate either image. Use Fit, 200% and 400% to inspect detail. |
+| <img src="https://api.iconify.design/lucide/columns-2.svg?color=%23e8eaed" width="16" height="16" /> | **Split Comparison** | Drag the split, switch to side-by-side or isolate either image. Pan across both images at 200% or 400%. |
 | <img src="https://api.iconify.design/lucide/sparkles.svg?color=%23e8eaed" width="16" height="16" /> | **HQ Presets Only** | Switch between official Modes 1 to 6 (A, B, C, A+A, B+B, C+A) with shader verification. |
 | <img src="https://api.iconify.design/lucide/gauge.svg?color=%23e8eaed" width="16" height="16" /> | **Live Sample Verify** | Watch encoding progress, speed, original size, and duration-scaled estimated size. Cancel with the button or Esc, including during the final file check. |
 | <img src="https://api.iconify.design/lucide/layers.svg?color=%23e8eaed" width="16" height="16" /> | **Safe Batch Queue** | Keeps audio, subtitles, and fonts intact, uses a private `.part.mkv` per job, and checks the output before it appears in the destination. |
