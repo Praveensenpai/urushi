@@ -132,7 +132,7 @@ fn snapshot_inspector(guard: &AppState) -> InspectorSnapshot {
     let output_fps_ready = guard.probe.ready_for_fps(output_fps);
     let rife_hint = if output_fps.requires_rife() && !output_fps_ready {
         if guard.probe.rife_detail.is_empty() {
-            "Install rife-ncnn-vulkan (rife-v4*) for 48/60 fps.".to_string()
+            "Install rife-ncnn-vulkan (rife-v4*) for 60 fps.".to_string()
         } else {
             format!("RIFE unavailable: {}", guard.probe.rife_detail)
         }
@@ -322,7 +322,7 @@ fn batch_footer(
     } else if guard.sample_cancel.is_some() {
         "Verifying a sample in Compare".to_owned()
     } else if needs_rife {
-        "Install rife-ncnn-vulkan (rife-v4*) to run queued 48/60 fps jobs.".to_owned()
+        "Install rife-ncnn-vulkan (rife-v4*) to run queued 60 fps jobs.".to_owned()
     } else if pending > 0 && !can_start {
         "Check Preflight before starting".to_owned()
     } else if count == 0 {

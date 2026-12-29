@@ -246,24 +246,18 @@ export component Inspector inherits Rectangle {
                                     font-size: Theme.font-label;
                                 }
                                 HorizontalLayout {
-                                    spacing: 4px;
+                                    spacing: 6px;
                                     ToolButton {
                                         horizontal-stretch: 1;
-                                        label: "Source";
+                                        label: "Off";
                                         active: root.output-fps-index == 0;
                                         clicked => { root.output-fps-selected(0); }
                                     }
                                     ToolButton {
                                         horizontal-stretch: 1;
-                                        label: "48 fps";
+                                        label: "60 fps";
                                         active: root.output-fps-index == 1;
                                         clicked => { root.output-fps-selected(1); }
-                                    }
-                                    ToolButton {
-                                        horizontal-stretch: 1;
-                                        label: "60 fps";
-                                        active: root.output-fps-index == 2;
-                                        clicked => { root.output-fps-selected(2); }
                                     }
                                 }
                                 if root.rife-hint != "": Text {

@@ -8,18 +8,16 @@ pub const SCENE_CUT_THRESHOLD: f64 = 0.25;
 pub enum OutputFps {
     #[default]
     Source,
-    Fps48,
     Fps60,
 }
 
 impl OutputFps {
-    pub const ALL: [OutputFps; 3] = [Self::Source, Self::Fps48, Self::Fps60];
+    pub const ALL: [OutputFps; 2] = [Self::Source, Self::Fps60];
 
     pub fn index(self) -> usize {
         match self {
             Self::Source => 0,
-            Self::Fps48 => 1,
-            Self::Fps60 => 2,
+            Self::Fps60 => 1,
         }
     }
 
@@ -30,15 +28,13 @@ impl OutputFps {
     pub fn target_fps(self) -> Option<f64> {
         match self {
             Self::Source => None,
-            Self::Fps48 => Some(48.0),
             Self::Fps60 => Some(60.0),
         }
     }
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Source => "Source",
-            Self::Fps48 => "48 fps",
+            Self::Source => "Off",
             Self::Fps60 => "60 fps",
         }
     }
@@ -141,13 +137,12 @@ mod tests {
     #[test]
     fn output_fps_skips_interpolation_when_source_meets_target() {
         assert!(!OutputFps::Source.needs_interpolation(23.976));
-        assert!(OutputFps::Fps48.needs_interpolation(23.976));
         assert!(OutputFps::Fps60.needs_interpolation(23.976));
-        assert!(!OutputFps::Fps48.needs_interpolation(48.0));
         assert!(!OutputFps::Fps60.needs_interpolation(59.97));
         assert_eq!(OutputFps::Fps60.output_frame_count(24, 24.0), 60);
-        assert_eq!(OutputFps::Fps48.output_frame_count(24, 24.0), 48);
-        assert_eq!(OutputFps::Fps48.output_frame_count(60, 60.0), 60);
+        assert_eq!(OutputFps::Fps60.output_frame_count(60, 60.0), 60);
+        assert_eq!(OutputFps::Source.label(), "Off");
+        assert_eq!(OutputFps::Fps60.index(), 1);
     }
 
     #[test]

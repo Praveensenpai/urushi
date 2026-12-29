@@ -111,7 +111,7 @@ fn is_complete_model_dir(dir: &Path) -> bool {
     dir.join("flownet.param").is_file() && dir.join("flownet.bin").is_file()
 }
 
-/// Only RIFE v4+ models support arbitrary fractional timesteps needed for 48/60 fps sync.
+/// Only RIFE v4+ models support arbitrary fractional timesteps needed for 60 fps sync.
 pub fn is_v4_model(name: &str) -> bool {
     name.starts_with("rife-v4")
 }
@@ -142,7 +142,7 @@ pub async fn probe_rife(report: &mut ProbeReport) {
     let Some(binary) = find_rife_binary() else {
         push_warn(
             report,
-            "not installed (optional; 48/60 fps only)",
+            "not installed (optional; 60 fps only)",
             String::new(),
         );
         return;

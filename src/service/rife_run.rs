@@ -27,7 +27,7 @@ impl RifeRunner {
     pub fn discover() -> Result<Self, AppError> {
         let binary = find_rife_binary().ok_or_else(|| {
             AppError::InvalidOutput(
-                "rife-ncnn-vulkan not found (required for 48/60 fps interpolation)".into(),
+                "rife-ncnn-vulkan not found (required for 60 fps interpolation)".into(),
             )
         })?;
         let model = discover_rife_model(&binary).ok_or_else(|| {

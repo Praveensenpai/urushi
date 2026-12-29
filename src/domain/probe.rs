@@ -129,7 +129,7 @@ impl ProbeReport {
                 }
                 "mpv" => "Optional. Put mpv.exe beside Urushi.exe or on PATH.",
                 "rife" => {
-                    "Optional (48/60 fps only). Put rife-ncnn-vulkan.exe and a rife-v4 model folder beside Urushi.exe or on PATH."
+                    "Optional (60 fps only). Put rife-ncnn-vulkan.exe and a rife-v4 model folder beside Urushi.exe or on PATH."
                 }
                 "shaders" => "Check that Urushi can write to Local AppData.",
                 _ => "Install the latest Vulkan driver from your GPU manufacturer.",
@@ -143,7 +143,7 @@ impl ProbeReport {
                 }
                 "mpv" => "brew install mpv",
                 "rife" => {
-                    "Optional (48/60 fps only). Extract rife-ncnn-vulkan (macOS release) with rife-v4* models into ~/.local/bin or /usr/local/bin."
+                    "Optional (60 fps only). Extract rife-ncnn-vulkan (macOS release) with rife-v4* models into ~/.local/bin or /usr/local/bin."
                 }
                 "shaders" => {
                     "git clone https://github.com/bloc97/Anime4K into ~/.config/mpv/shaders"
@@ -158,7 +158,7 @@ impl ProbeReport {
                 }
                 "mpv" => "sudo pacman -S mpv",
                 "rife" => {
-                    "Optional (48/60 fps only). Install rife-ncnn-vulkan-bin (AUR) or extract rife-ncnn-vulkan with rife-v4* models into ~/.local/share/rife-ncnn-vulkan."
+                    "Optional (60 fps only). Install rife-ncnn-vulkan-bin (AUR) or extract rife-ncnn-vulkan with rife-v4* models into ~/.local/share/rife-ncnn-vulkan."
                 }
                 "shaders" => "anime4k (or copy Anime4K .glsl files to ~/.config/mpv/shaders)",
                 _ => "Verify Vulkan driver (vulkan-intel / nvidia-utils / vulkan-radeon)",

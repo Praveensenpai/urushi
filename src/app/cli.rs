@@ -65,7 +65,7 @@ fn apply_flag(
         }
         "--help" | "-h" => {
             println!(
-                "urushi [--probe-json] [--file PATH] [--mode 1..6] [--fps source|48|60] [--timestamp SECS] [--view compare|batch|preflight] [--compare split|side-by-side|left|right] [--zoom fit|200|400] [--split 0..1] [--verify-sample SECS] [--inspector auto|open|hidden]"
+                "urushi [--probe-json] [--file PATH] [--mode 1..6] [--fps off|60] [--timestamp SECS] [--view compare|batch|preflight] [--compare split|side-by-side|left|right] [--zoom fit|200|400] [--split 0..1] [--verify-sample SECS] [--inspector auto|open|hidden]"
             );
             std::process::exit(0);
         }
@@ -85,11 +85,10 @@ fn parse_mode(val: &str) -> Result<ShaderPreset, AppError> {
 
 fn parse_fps(val: &str) -> Result<OutputFps, AppError> {
     match val {
-        "source" | "Source" => Ok(OutputFps::Source),
-        "48" => Ok(OutputFps::Fps48),
+        "off" | "Off" | "source" | "Source" => Ok(OutputFps::Source),
         "60" => Ok(OutputFps::Fps60),
         _ => Err(AppError::InvalidArg(format!(
-            "invalid --fps: {val} (expected source, 48, or 60)"
+            "invalid --fps: {val} (expected off or 60)"
         ))),
     }
 }

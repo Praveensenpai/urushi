@@ -19,7 +19,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 - **Responsibility**: Core general logic in src/app/batch.rs
 - **Imports**: use super :: { AppState , SharedState , tasks :: trigger_batch_run , ui_sync :: refresh_batch_on_ui } , use crate :: { MainWindow , domain :: queue :: { JobProgress , JobState , QueueItem } , infra :: storage :: { save_config , save_queue } , } , use slint :: ComponentHandle , use std :: { path :: PathBuf , sync :: Arc } 
 
-### `src/app/cli.rs` (Role: cli, Lines: 189)
+### `src/app/cli.rs` (Role: cli, Lines: 188)
 - **Responsibility**: Core cli logic in src/app/cli.rs
 - **Imports**: use std :: path :: PathBuf , use crate :: domain :: fps :: OutputFps , use crate :: domain :: preset :: ShaderPreset , use crate :: error :: AppError 
 - **Types & Enums**:
@@ -126,7 +126,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn parse_ffmpeg_time (raw : & str) -> Option < f64 >
   ```
 
-### `src/domain/fps.rs` (Role: domain, Lines: 177)
+### `src/domain/fps.rs` (Role: domain, Lines: 172)
 - **Responsibility**: Core domain logic in src/domain/fps.rs
 - **Imports**: use serde :: { Deserialize , Serialize } 
 - **Types & Enums**:
