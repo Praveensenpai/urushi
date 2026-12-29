@@ -14,7 +14,7 @@ use crate::domain::queue::{JobProgress, JobState, QueueItem};
 use crate::infra::ffprobe::probe_media;
 use crate::infra::probe::run_preflight;
 use crate::infra::storage::save_queue;
-use crate::service::batch_runner::process_queue_item;
+use crate::service::batch_runner::{BatchJob, process_queue_item};
 use crate::service::preview_coord::PairRequest;
 
 pub fn trigger_preflight(
@@ -40,8 +40,12 @@ pub fn trigger_preflight(
             apply_probe_to_ui(&ui, &report);
             refresh_batch_on_ui(&ui_weak, &st_copy);
             refresh_inspector_on_ui(&ui_weak, &st_copy);
-            if let Some(path) = initial_file {
+            if let Some(path) = initial_file
+                && st_copy.lock().is_ok_and(|st| st.load_generation == 0)
+            {
                 load_active_file(ui_weak, st_copy, path, auto_verify);
+            } else {
+                trigger_preview(ui_weak, st_copy);
             }
         });
     });
@@ -54,6 +58,7 @@ pub fn load_active_file(
     auto_verify: Option<u32>,
 ) {
     let Ok(mut guard) = state.lock() else { return };
+    let path = std::path::absolute(&path).unwrap_or(path);
     guard.load_generation += 1;
     let generation = guard.load_generation;
     let rt = guard.rt.clone();
@@ -67,6 +72,8 @@ pub fn load_active_file(
         }
         match media {
             Ok(info) => {
+                guard.preview_coord.next_generation();
+                guard.preview_coord = crate::service::preview_coord::PreviewCoordinator::new();
                 guard.active_file = Some(path.clone());
                 guard.timestamp_secs = info.frame_timestamp(guard.timestamp_secs);
                 guard.active_media = Some(info);
@@ -80,6 +87,7 @@ pub fn load_active_file(
                 let st_ui = Arc::clone(&state);
                 let _ = weak.upgrade_in_event_loop(move |ui| {
                     ui.set_has_video(true);
+                    refresh_batch_on_ui(&weak_ui, &st_ui);
                     ui.set_has_frame(false);
                     ui.set_sample_status(SharedString::default());
                     ui.set_active_file_name(SharedString::from(file_name));
@@ -208,7 +216,7 @@ fn prepare_batch_ctx(state: &SharedState) -> Option<BatchCtx> {
         .filter(|q| q.state == JobState::Pending)
         .cloned()
         .collect();
-    if items.is_empty() {
+    if items.is_empty() || !super::batch::conflicts(&guard.queue).is_empty() {
         return None;
     }
     guard.batch_cancel_tx = Some(tx);
@@ -255,9 +263,11 @@ async fn execute_batch(weak: Weak<MainWindow>, state: SharedState, ctx: BatchCtx
         }
         refresh_batch_on_ui(&weak, &state);
         let outcome = process_queue_item(
-            &item,
-            &ctx.config,
-            &ctx.shader_dir,
+            BatchJob {
+                item: &item,
+                config: &ctx.config,
+                shader_dir: &ctx.shader_dir,
+            },
             prog_tx.clone(),
             ctx.cancel_rx.clone(),
         )

@@ -51,7 +51,7 @@ export component BatchView inherits Rectangle {
             }
             ToolButton {
                 y: (parent.height - self.height) / 2;
-                label: root.skip-if-done ? "Skip if done: ON" : "Skip if done: OFF";
+                label: root.skip-if-done ? "Skip if done: ON" : "Overwrite: ON";
                 active: root.skip-if-done;
                 disabled: root.running;
                 clicked => { root.toggle-skip-done(); }
@@ -66,6 +66,7 @@ export component BatchView inherits Rectangle {
             ToolButton {
                 y: (parent.height - self.height) / 2;
                 label: "ADD FILES";
+                disabled: root.running;
                 icon: Icons.add;
                 primary: true;
                 clicked => { root.add-files(); }
@@ -213,7 +214,7 @@ export component BatchView inherits Rectangle {
                         HorizontalLayout {
                             Text {
                                 text: row.error != "" ? row.error : row.metrics;
-                                color: row.error != "" ? Theme.ink : Theme.ink-dim;
+                                color: row.error != "" ? Theme.pink : Theme.ink-dim;
                                 font-size: Theme.font-label;
                                 overflow: elide;
                                 horizontal-stretch: 1;
@@ -229,6 +230,7 @@ export component BatchView inherits Rectangle {
             spacing: 10px;
             Text {
                 text: root.footer-summary;
+                overflow: elide;
                 color: Theme.ink-muted;
                 font-size: Theme.font-small;
                 vertical-alignment: center;

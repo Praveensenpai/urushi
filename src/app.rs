@@ -138,6 +138,9 @@ fn bind_compare_callbacks(ui: &MainWindow, state: &SharedState) {
             .add_filter("Video", &["mkv", "mp4", "webm", "mov", "avi"])
             .pick_file()
         {
+            if let Some(window) = weak.upgrade() {
+                window.invoke_reveal_video();
+            }
             load_active_file(weak.clone(), Arc::clone(&st), path, None);
         }
     });
@@ -296,6 +299,7 @@ fn bind_encode_and_probe_callbacks(ui: &MainWindow, state: &SharedState) {
                 .map(|m| m.duration_secs)
                 .unwrap_or(0.0);
             push_queue_item(&mut guard, input, dur);
+            let _ = crate::infra::storage::save_queue(&guard.queue);
         }
         refresh_batch_on_ui(&weak, &st);
     });

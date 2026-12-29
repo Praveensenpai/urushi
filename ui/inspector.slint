@@ -17,6 +17,7 @@ export component Inspector inherits Rectangle {
     in property <string> orig-size-label: "—";
     in property <string> proj-size-label: "—";
     in property <string> est-time-label: "—";
+    in property <bool> queued;
     in property <bool> can-bake: false;
 
     callback preset-selected(int);
@@ -323,10 +324,10 @@ export component Inspector inherits Rectangle {
         }
 
         ToolButton {
-            label: "ADD TO BATCH";
-            icon: Icons.add;
+            label: root.queued ? "VIEW BATCH" : "ADD TO BATCH";
+            icon: root.queued ? Icons.batch : Icons.add;
             primary: true;
-            disabled: !root.can-bake;
+            disabled: !root.queued && !root.can-bake;
             height: 34px;
             clicked => { root.add-to-batch(); }
         }

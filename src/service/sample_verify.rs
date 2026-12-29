@@ -24,7 +24,7 @@ pub struct SampleRequest<'a> {
 pub async fn run_sample_verify(
     req: SampleRequest<'_>,
     progress_tx: mpsc::Sender<JobProgress>,
-    cancel_rx: watch::Receiver<bool>,
+    mut cancel_rx: watch::Receiver<bool>,
 ) -> Result<SampleEstimate, AppError> {
     let dims = req
         .config
@@ -46,15 +46,21 @@ pub async fn run_sample_verify(
         sample_window: Some((req.start_secs, req.duration_secs)),
     });
 
-    let total_frames = (f64::from(req.duration_secs) * req.media.fps.max(1.0)).round() as u64;
+    let available = (req.media.duration_secs - req.start_secs).max(0.0);
+    let length = f64::from(req.duration_secs).min(available);
+    let total_frames = (length * req.media.fps).round() as u64;
     let started = Instant::now();
-    let run = run_ffmpeg_with_progress(&args, total_frames, progress_tx, cancel_rx).await;
+    let run = run_ffmpeg_with_progress(&args, total_frames, progress_tx, cancel_rx.clone()).await;
     if let Err(err) = run {
         cleanup_part_file(&part_path).await;
         return Err(err);
     }
     let wall_secs = started.elapsed().as_secs_f64();
-    let measured = probe_media(&part_path).await;
+    let measured = tokio::select! {
+        biased;
+        _ = cancel_rx.wait_for(|stop| *stop) => Err(AppError::Cancelled),
+        result = probe_media(&part_path) => result,
+    };
     let media = match measured {
         Ok(media) => media,
         Err(err) => {

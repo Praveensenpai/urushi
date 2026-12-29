@@ -14,21 +14,14 @@ const PROBED_ENCODERS: [&str; 4] = ["libx265", "hevc_vaapi", "hevc_videotoolbox"
 pub async fn run_preflight(shader_override: Option<&Path>) -> ProbeReport {
     let mut report = ProbeReport::default();
 
-    let ffmpeg_ver = tool_version("ffmpeg", &["-version"]).await;
-    report.ffmpeg_version = ffmpeg_ver.clone();
-    report
-        .checks
-        .push(version_check("ffmpeg", ffmpeg_ver, true));
-
-    let ffprobe_ver = tool_version("ffprobe", &["-version"]).await;
-    report.ffprobe_version = ffprobe_ver.clone();
-    report
-        .checks
-        .push(version_check("ffprobe", ffprobe_ver, true));
-
-    let mpv_ver = tool_version("mpv", &["--version"]).await;
-    report.mpv_version = mpv_ver.clone();
-    report.checks.push(version_check("mpv", mpv_ver, false));
+    let (ffmpeg, ffprobe, mpv) = tokio::join!(
+        tool_version("ffmpeg", "-version"),
+        tool_version("ffprobe", "-version"),
+        tool_version("mpv", "--version")
+    );
+    report.ffmpeg_version = record_version(&mut report, "ffmpeg", ffmpeg);
+    report.ffprobe_version = record_version(&mut report, "ffprobe", ffprobe);
+    report.mpv_version = record_version(&mut report, "mpv", mpv);
 
     if report.ffmpeg_version.is_some() {
         probe_libplacebo(&mut report).await;
@@ -39,43 +32,58 @@ pub async fn run_preflight(shader_override: Option<&Path>) -> ProbeReport {
     report
 }
 
-fn version_check(tool: &str, version: Option<String>, required: bool) -> ProbeCheck {
-    match version {
-        Some(v) => ProbeCheck {
-            name: tool.to_string(),
-            status: CheckStatus::Pass,
-            detail: v,
-            error_stderr: String::new(),
-            install_hint: String::new(),
+fn record_version(
+    report: &mut ProbeReport,
+    tool: &str,
+    version: std::io::Result<String>,
+) -> Option<String> {
+    let (status, detail) = match &version {
+        Ok(v) => (CheckStatus::Pass, v.clone()),
+        Err(err) if tool == "mpv" => (CheckStatus::Warn, err.to_string()),
+        Err(err) => (CheckStatus::Fail, err.to_string()),
+    };
+    report.checks.push(ProbeCheck {
+        name: tool.into(),
+        status,
+        detail,
+        error_stderr: String::new(),
+        install_hint: if version.is_err() {
+            ProbeReport::platform_install_hint(tool)
+        } else {
+            String::new()
         },
-        None => ProbeCheck {
-            name: tool.to_string(),
-            status: if required {
-                CheckStatus::Fail
-            } else {
-                CheckStatus::Warn
-            },
-            detail: "not found on PATH".to_string(),
-            error_stderr: String::new(),
-            install_hint: ProbeReport::platform_install_hint(tool),
-        },
-    }
+    });
+    version.ok()
 }
 
-async fn tool_version(tool: &str, args: &[&str]) -> Option<String> {
-    let out = Command::new(tool).args(args).output().await.ok()?;
-    if !out.status.success() {
-        return None;
-    }
+async fn probe_command(tool: &str, args: &[&str]) -> std::io::Result<std::process::Output> {
+    let mut cmd = Command::new(tool);
+    cmd.args(args)
+        .kill_on_drop(true)
+        .stdin(std::process::Stdio::null());
+    tokio::time::timeout(std::time::Duration::from_secs(8), cmd.output())
+        .await
+        .map_err(|_| {
+            std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                format!("{tool} timed out after 8s"),
+            )
+        })?
+}
+
+async fn tool_version(tool: &str, arg: &str) -> std::io::Result<String> {
+    let out = probe_command(tool, &[arg]).await?;
     let stdout = String::from_utf8_lossy(&out.stdout);
-    stdout.lines().next().map(|line| line.trim().to_string())
+    stdout
+        .lines()
+        .next()
+        .filter(|_| out.status.success())
+        .map(|line| line.trim().to_string())
+        .ok_or_else(|| std::io::Error::other(format!("{tool} did not report its version")))
 }
 
 async fn probe_libplacebo(report: &mut ProbeReport) {
-    let filters = Command::new("ffmpeg")
-        .args(["-hide_banner", "-filters"])
-        .output()
-        .await;
+    let filters = probe_command("ffmpeg", &["-hide_banner", "-filters"]).await;
     let listed = filters
         .ok()
         .map(|o| String::from_utf8_lossy(&o.stdout).contains("libplacebo"))
@@ -110,8 +118,9 @@ async fn probe_libplacebo(report: &mut ProbeReport) {
 }
 
 async fn run_libplacebo_test_frame() -> (bool, String, String, String) {
-    let test = Command::new("ffmpeg")
-        .args([
+    let test = probe_command(
+        "ffmpeg",
+        &[
             "-hide_banner",
             "-loglevel",
             "warning",
@@ -126,9 +135,9 @@ async fn run_libplacebo_test_frame() -> (bool, String, String, String) {
             "-f",
             "null",
             "-",
-        ])
-        .output()
-        .await;
+        ],
+    )
+    .await;
 
     match test {
         Ok(out) if out.status.success() => (
@@ -153,9 +162,7 @@ async fn run_libplacebo_test_frame() -> (bool, String, String, String) {
 }
 
 async fn probe_encoders(report: &mut ProbeReport) {
-    let listed_out = Command::new("ffmpeg")
-        .args(["-hide_banner", "-encoders"])
-        .output()
+    let listed_out = probe_command("ffmpeg", &["-hide_banner", "-encoders"])
         .await
         .ok()
         .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
@@ -214,15 +221,15 @@ async fn probe_single_encoder(name: &str, listed: bool) -> EncoderProbe {
             listed: true,
             test_encode_ok: false,
             status: miss_status,
-            detail: "listed, but test encode failed (informational)".to_string(),
+            detail: "Test encode failed".into(),
             error_stderr: trim_stderr(&res.stderr),
         },
         Err(err) => EncoderProbe {
             name: name.to_string(),
             listed: true,
             test_encode_ok: false,
-            status: CheckStatus::Warn,
-            detail: "spawn error during probe".to_string(),
+            status: miss_status,
+            detail: err.to_string(),
             error_stderr: err.to_string(),
         },
     }
@@ -230,8 +237,9 @@ async fn probe_single_encoder(name: &str, listed: bool) -> EncoderProbe {
 
 async fn run_encoder_test_encode(name: &str) -> std::io::Result<std::process::Output> {
     if name == "hevc_vaapi" {
-        return Command::new("ffmpeg")
-            .args([
+        return probe_command(
+            "ffmpeg",
+            &[
                 "-hide_banner",
                 "-loglevel",
                 "error",
@@ -250,12 +258,13 @@ async fn run_encoder_test_encode(name: &str) -> std::io::Result<std::process::Ou
                 "-f",
                 "null",
                 "-",
-            ])
-            .output()
-            .await;
+            ],
+        )
+        .await;
     }
-    Command::new("ffmpeg")
-        .args([
+    probe_command(
+        "ffmpeg",
+        &[
             "-hide_banner",
             "-loglevel",
             "error",
@@ -266,15 +275,19 @@ async fn run_encoder_test_encode(name: &str) -> std::io::Result<std::process::Ou
             "-frames:v",
             "2",
             "-pix_fmt",
-            "yuv420p",
+            if name == "libx265" {
+                "yuv420p10le"
+            } else {
+                "yuv420p"
+            },
             "-c:v",
             name,
             "-f",
             "null",
             "-",
-        ])
-        .output()
-        .await
+        ],
+    )
+    .await
 }
 
 fn probe_shaders(report: &mut ProbeReport, override_dir: Option<&Path>) {

@@ -67,16 +67,22 @@ async fn measure(
     let start = Instant::now();
     let mut clock = tokio::time::interval(Duration::from_millis(500));
     let mut progress = JobProgress::default();
+    let mut checking = false;
     let job = run_sample_verify(request, tx, cancel);
     tokio::pin!(job);
     loop {
         tokio::select! {
             result = &mut job => return result,
-            Some(update) = rx.recv() => progress = update,
+            update = rx.recv(), if !checking => match update {
+                Some(update) => progress = update,
+                None => checking = true,
+            },
             _ = clock.tick() => {
                 let elapsed = start.elapsed().as_secs();
-                let fraction = progress.fraction(0.0);
-                let label = if progress.frame == 0 {
+                let fraction = if checking { 1.0 } else { progress.fraction(0.0) };
+                let label = if checking {
+                    format!("Checking sample · {elapsed}s elapsed")
+                } else if progress.frame == 0 {
                     format!("Preparing frames · {elapsed}s elapsed")
                 } else {
                     format!("Encoding {:.0}% · {:.1} fps · {elapsed}s elapsed", fraction * 100.0, progress.fps)

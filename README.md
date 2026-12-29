@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/urushi.svg" width="88" height="88" alt="Urushi logo" />
+
 # Urushi
 
 **Bake Anime4K HQ shaders permanently into anime files so playback stays smooth and cool on battery.**
@@ -13,7 +15,7 @@
 
 ## Workspace
 
-The centered tabs stay in place as you change views. Blue outlines mark selected options. The Inspector button toggles the side panel and opens a full-width panel on smaller windows.
+The centered tabs stay in place as you change views. Blue outlines mark selected options. The Inspector button toggles the side panel and opens a full-width panel on smaller windows. Verify progress and Cancel stay visible when you open Inspector or switch tabs.
 
 ### Empty state
 
@@ -57,9 +59,9 @@ The centered tabs stay in place as you change views. Blue outlines mark selected
 | :---: | :--- | :--- |
 | <img src="https://api.iconify.design/lucide/columns-2.svg?color=%23e8eaed" width="16" height="16" /> | **Split Comparison** | Drag the split, switch to side-by-side or isolate either image. Use Fit, 200% and 400% to inspect detail. |
 | <img src="https://api.iconify.design/lucide/sparkles.svg?color=%23e8eaed" width="16" height="16" /> | **HQ Presets Only** | Switch between official Modes 1 to 6 (A, B, C, A+A, B+B, C+A) with shader verification. |
-| <img src="https://api.iconify.design/lucide/gauge.svg?color=%23e8eaed" width="16" height="16" /> | **Live Sample Verify** | Watch encoding progress, speed, original size, and duration-scaled estimated size. Cancel with the button or Esc. |
-| <img src="https://api.iconify.design/lucide/layers.svg?color=%23e8eaed" width="16" height="16" /> | **Safe Batch Queue** | Keeps audio, subtitles, and fonts intact, writes `.part.mkv` first, and verifies before replacing. |
-| <img src="https://api.iconify.design/lucide/shield-check.svg?color=%23e8eaed" width="16" height="16" /> | **Preflight Probe** | Checks `ffmpeg`, `ffprobe`, `libplacebo` GPU execution, encoders, and shader files at startup. |
+| <img src="https://api.iconify.design/lucide/gauge.svg?color=%23e8eaed" width="16" height="16" /> | **Live Sample Verify** | Watch encoding progress, speed, original size, and duration-scaled estimated size. Cancel with the button or Esc, including during the final file check. |
+| <img src="https://api.iconify.design/lucide/layers.svg?color=%23e8eaed" width="16" height="16" /> | **Safe Batch Queue** | Keeps audio, subtitles, and fonts intact, uses a private `.part.mkv` per job, and checks the output before it appears in the destination. |
+| <img src="https://api.iconify.design/lucide/shield-check.svg?color=%23e8eaed" width="16" height="16" /> | **Preflight Probe** | Checks `ffmpeg`, `ffprobe`, `libplacebo` GPU execution, encoders, and shader files at startup. Each external check has an eight-second timeout. |
 
 ## Requirements
 
@@ -92,20 +94,20 @@ Install the matching prebuilt binary for Linux x86_64, macOS arm64, or macOS x86
 curl -fsSL -H 'Accept: application/vnd.github.raw+json' https://api.github.com/repos/Praveensenpai/urushi/contents/install.sh | bash
 ```
 
-It detects your OS and CPU, verifies the SHA-256 checksum, installs to `~/.local/bin/urushi` (no `sudo` needed), and registers the app launcher entry (`~/Applications/Urushi.app` on macOS for Spotlight, `~/.local/share/applications/urushi.desktop` on Linux). Pass `--dir PATH`, `--version vX.Y.Z`, or `--no-app` to customize.
+It detects your OS and CPU, verifies the SHA-256 checksum using `sha256sum` or `shasum`, installs to `~/.local/bin/urushi` (no `sudo` needed), and registers the launcher and icon (`~/Applications/Urushi.app` on macOS for Spotlight, `~/.local/share/applications/urushi.desktop` on Linux). Pass `--dir PATH`, `--version vX.Y.Z`, or `--no-app` to customize.
 
 <details>
 <summary>Manual install commands</summary>
 
 ```bash
 # Linux x86_64
-mkdir -p ~/.local/bin && curl -fsSL https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-x86_64-linux.tar.gz | tar -xz -C ~/.local/bin
+mkdir -p ~/.local/bin && curl -fsSL https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-x86_64-linux.tar.gz | tar -xz -C ~/.local/bin urushi
 
 # macOS arm64 (Apple Silicon)
-mkdir -p ~/.local/bin && curl -fsSL https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-macos-arm64.tar.gz | tar -xz -C ~/.local/bin
+mkdir -p ~/.local/bin && curl -fsSL https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-macos-arm64.tar.gz | tar -xz -C ~/.local/bin urushi
 
 # macOS x86_64 (Intel)
-mkdir -p ~/.local/bin && curl -fsSL https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-macos-x86_64.tar.gz | tar -xz -C ~/.local/bin
+mkdir -p ~/.local/bin && curl -fsSL https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-macos-x86_64.tar.gz | tar -xz -C ~/.local/bin urushi
 ```
 
 For `/usr/local/bin` on macOS, use `sudo tar -xz -C /usr/local/bin`. If macOS blocks the unsigned binary, run `xattr -d com.apple.quarantine ~/.local/bin/urushi` (or `/usr/local/bin/urushi`).
@@ -122,7 +124,9 @@ urushi --file episode.mkv
 2. Drag the timeline or step by frame. In Split, hold Space for the original or use the arrow keys to move the divider.
 3. Click **Verify 5s**. Five seconds is the length of the clip. Encoding can take longer. You can keep comparing frames while it runs.
 4. Switch between **Live Preset** and **Baked Sample**. Seeking outside the sample returns to the live preset. Changing the file, preset, resolution or CRF clears the sample and cancels a running check.
-5. Click **Add to Batch**, choose the output folder and start the queue. Changing the folder updates pending jobs. Use **Stop Batch** and **Retry** to restart an interrupted encode.
+5. Click **Add to Batch**, choose the output folder and start the queue. Once a video is queued, **View Batch** opens its queue. Changing the output folder updates pending jobs. **Retry** uses the current folder. Remove duplicate destinations or change the folder before starting.
+
+**Skip if done** checks the existing file’s video format, dimensions, duration, and counts of audio, subtitle and attachment streams. If a check fails, the file stays untouched. Move it or pick a different output folder and use **Retry**. Turning on **Overwrite** allows a verified encode to replace an existing output. Metadata checks cannot identify a shader preset or detect every damaged frame.
 
 To verify a sample automatically when a video opens, run `urushi --file episode.mkv --timestamp 60 --mode 1 --verify-sample 5`.
 

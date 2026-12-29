@@ -9,6 +9,7 @@ export { ShaderItem, BatchRow, ProbeRow }
 
 export component MainWindow inherits Window {
     title: "Urushi — Anime4K Shader Baker";
+    icon: @image-url("../assets/urushi.svg");
     preferred-width: 1280px;
     preferred-height: 760px;
     min-width: 760px;
@@ -25,6 +26,8 @@ export component MainWindow inherits Window {
     in property <bool> probing: false;
     in property <int> batch-count: 0;
 
+    changed active-view => { root.peek-original = false; }
+    changed compare-mode => { root.peek-original = false; }
     property <bool> is-narrow: root.width < 1000px;
     property <bool> show-inspector: (root.inspector-override == 0 && !root.is-narrow) || root.inspector-override == 1;
 
@@ -65,6 +68,7 @@ export component MainWindow inherits Window {
 
     // Batch state
     in property <[BatchRow]> batch-rows;
+    in property <bool> already-queued;
     in property <bool> batch-running: false;
     in property <bool> skip-if-done: true;
     in property <string> output-template: "{name}.urushi.mkv";
@@ -75,6 +79,11 @@ export component MainWindow inherits Window {
     in property <[ProbeRow]> probe-checks;
     in property <[ProbeRow]> probe-encoders;
     in property <string> shader-dir-label: "Scanning...";
+
+    public function reveal-video() {
+        root.active-view = 0;
+        if root.is-narrow { root.inspector-override = 2; }
+    }
 
     // Callbacks
     callback open-file();
@@ -97,6 +106,7 @@ export component MainWindow inherits Window {
     callback rerun-probe();
 
     focus-scope := FocusScope {
+        changed has-focus => { if !self.has-focus { root.peek-original = false; } }
         key-pressed(ev) => {
             if ev.text == Key.Escape && root.sample-running {
                 root.cancel-sample();
@@ -144,6 +154,49 @@ export component MainWindow inherits Window {
                 toggle-inspector => { root.inspector-override = root.show-inspector ? 2 : 1; }
             }
 
+            if root.sample-status != "" && (root.sample-running || root.active-view == 0): Rectangle {
+                height: 44px;
+                border-width: 1px;
+                border-color: Theme.border;
+                background: Theme.surface;
+                border-radius: Theme.radius-card;
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 12px;
+                    spacing: 16px;
+                    Text {
+                        text: root.sample-status;
+                        color: Theme.ink;
+                        font-size: Theme.font-small;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                    if root.sample-running: Rectangle {
+                        width: 160px;
+                        height: 4px;
+                        y: (parent.height - self.height) / 2;
+                        background: Theme.surface-elevated;
+                        Rectangle {
+                            x: 0px;
+                            width: parent.width * root.sample-fraction;
+                            background: Theme.blue;
+                        }
+                    }
+                    if root.sample-running && (root.active-view != 0 || (root.is-narrow && root.show-inspector)): ToolButton {
+                        label: "Cancel";
+                        icon: Icons.stop;
+                        y: (parent.height - self.height) / 2;
+                        clicked => { root.cancel-sample(); }
+                    }
+                    if !root.sample-running: ToolButton {
+                        label: "Dismiss";
+                        y: (parent.height - self.height) / 2;
+                        clicked => { root.sample-status = ""; }
+                    }
+                }
+            }
+
             // Main content area
             if root.active-view == 0: HorizontalLayout {
                 vertical-stretch: 1;
@@ -153,42 +206,6 @@ export component MainWindow inherits Window {
                     horizontal-stretch: 1;
                     spacing: 10px;
 
-                    if root.sample-status != "": Rectangle {
-                        height: 44px;
-                        border-width: 1px;
-                        border-color: Theme.border;
-                        background: Theme.surface;
-                        border-radius: Theme.radius-card;
-                        HorizontalLayout {
-                            padding-left: 16px;
-                            padding-right: 12px;
-                            spacing: 16px;
-                            Text {
-                                text: root.sample-status;
-                                color: Theme.ink;
-                                font-size: Theme.font-small;
-                                vertical-alignment: center;
-                                overflow: elide;
-                                horizontal-stretch: 1;
-                            }
-                            if root.sample-running: Rectangle {
-                                width: 160px;
-                                height: 4px;
-                                y: (parent.height - self.height) / 2;
-                                background: Theme.surface-elevated;
-                                Rectangle {
-                                    x: 0px;
-                                    width: parent.width * root.sample-fraction;
-                                    background: Theme.blue;
-                                }
-                            }
-                            if !root.sample-running: ToolButton {
-                                label: "Dismiss";
-                                y: (parent.height - self.height) / 2;
-                                clicked => { root.sample-status = ""; }
-                            }
-                        }
-                    }
                     CompareView {
                         vertical-stretch: 1;
                         left-image: root.left-image;
@@ -335,12 +352,13 @@ export component MainWindow inherits Window {
                     orig-size-label: root.orig-size-label;
                     proj-size-label: root.proj-size-label;
                     est-time-label: root.est-time-label;
-                    can-bake: root.has-frame && root.preflight-ok;
+                    can-bake: root.has-frame && root.preflight-ok && !root.batch-running;
+                    queued: root.already-queued || root.batch-running;
                     preset-selected(i) => { root.preset-selected(i); }
                     resolution-selected(i) => { root.resolution-selected(i); }
                     crf-selected(i) => { root.crf-selected(i); }
                     right-source-toggled(v) => { root.right-source-toggled(v); }
-                    add-to-batch => { root.add-to-batch(); }
+                    add-to-batch => { if root.already-queued || root.batch-running { root.active-view = 1; } else { root.add-to-batch(); } }
                 }
             }
 

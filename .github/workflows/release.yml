@@ -57,7 +57,7 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           cp "target/x86_64-unknown-linux-gnu/release/urushi" urushi
-          tar -czf "dist/urushi-x86_64-linux.tar.gz" urushi
+          tar -czf "dist/urushi-x86_64-linux.tar.gz" urushi -C assets urushi.svg
           cd dist
           sha256sum "urushi-x86_64-linux.tar.gz" > "urushi-x86_64-linux.tar.gz.sha256"
 
@@ -106,9 +106,9 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           cp "target/aarch64-apple-darwin/release/urushi" urushi
-          COPYFILE_DISABLE=1 tar -czf "dist/urushi-macos-arm64.tar.gz" urushi
+          COPYFILE_DISABLE=1 tar -czf "dist/urushi-macos-arm64.tar.gz" urushi -C assets urushi.icns
           cp "target/x86_64-apple-darwin/release/urushi" urushi
-          COPYFILE_DISABLE=1 tar -czf "dist/urushi-macos-x86_64.tar.gz" urushi
+          COPYFILE_DISABLE=1 tar -czf "dist/urushi-macos-x86_64.tar.gz" urushi -C assets urushi.icns
           cd dist
           shasum -a 256 "urushi-macos-arm64.tar.gz" > "urushi-macos-arm64.tar.gz.sha256"
           shasum -a 256 "urushi-macos-x86_64.tar.gz" > "urushi-macos-x86_64.tar.gz.sha256"

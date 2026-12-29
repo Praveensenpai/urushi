@@ -10,12 +10,12 @@ use crate::infra::shaders::{build_shader_bundle, shader_cache_dir};
 
 const MAX_CACHE_FRAMES: usize = 6;
 
-/// Decoded RGBA frame ready for zero-copy upload into Slint.
+/// Decoded RGBA frame ready for shared caching into Slint.
 #[derive(Debug, Clone)]
 pub struct RgbaFrame {
     pub width: u32,
     pub height: u32,
-    pub pixels: Vec<u8>,
+    pub pixels: std::sync::Arc<Vec<u8>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -135,7 +135,7 @@ pub async fn render_frame(req: &FrameRequest) -> Result<RgbaFrame, AppError> {
     Ok(RgbaFrame {
         width: w,
         height: h,
-        pixels: out.stdout,
+        pixels: std::sync::Arc::new(out.stdout),
     })
 }
 
@@ -187,10 +187,13 @@ pub fn launch_mpv(
             .join(":");
         cmd.arg(format!("--glsl-shaders={joined}"));
     }
-    cmd.arg(input);
-    cmd.spawn().map_err(|source| AppError::ProcessSpawn {
+    cmd.arg("--").arg(input);
+    let mut child = cmd.spawn().map_err(|source| AppError::ProcessSpawn {
         tool: "mpv".to_string(),
         source,
     })?;
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
     Ok(())
 }

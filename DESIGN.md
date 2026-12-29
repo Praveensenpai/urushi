@@ -24,6 +24,10 @@ Use the ArtCraft Studio home screen supplied by the user as the reference for bo
 | Diagnostics and success | #59D9D2 on #1C3D3C |
 | Warnings and failures | #FFA5CF on #47263A |
 
+## App icon
+
+Use `assets/urushi.svg` for the header, window, Linux launcher and README. The blue U wraps around an off-white play triangle. A teal cut separates the tip of the right stroke. Keep the header icon at 32 logical pixels and use the matching multi-size `assets/urushi.icns` in the macOS bundle.
+
 ## Components
 
 - Use 1 px borders and 3 px corners on controls. Panels have 4 px corners. Square accent tiles carry 16 to 24 px outline icons. Keep playback knobs circular. Avoid shadows and gradients.
@@ -31,4 +35,5 @@ Use the ArtCraft Studio home screen supplied by the user as the reference for bo
 - Use the system sans-serif family for content, 12 to 14 px for controls and body text, 16 to 18 px for panel titles and 28 to 32 px for empty states. Use a system monospace face at 11 to 12 px with 1 to 2 px tracking for short section labels. Use bold tracked text on primary buttons.
 - Keep the canvas clear of large banners. Group comparison buttons in a single outlined toolbar. Use white primary actions, transparent outlined secondary controls and blue selected options. Pair state color with labels or icons. Use visible keyboard focus.
 - Use 4, 6 or 8 px gaps inside a control group. Use 10 to 16 px gaps between panels and 12 to 24 px padding. Keep tap targets at least 24 px high. Keep the inspector footer visible as its body scrolls. Below 1000 px, show the inspector on demand and keep Open available.
+- Keep sample progress above the workspace. When the timeline is hidden, put Cancel beside the progress bar. Flag conflicting output paths in pink and explain how to resolve them in the queue footer.
 - Keep native window controls. All displayed controls must perform an Urushi action.

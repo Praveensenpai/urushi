@@ -5,7 +5,7 @@ use tokio::sync::{mpsc, watch};
 use crate::domain::config::{EncodeConfig, EncodeRequest};
 use crate::domain::queue::{JobProgress, JobState, QueueItem};
 use crate::error::AppError;
-use crate::infra::ffmpeg::{cleanup_part_file, run_ffmpeg_with_progress};
+use crate::infra::ffmpeg::run_ffmpeg_with_progress;
 use crate::infra::ffprobe::{probe_media, verify_encoded_output};
 use crate::infra::shaders::{build_shader_bundle, shader_cache_dir};
 
@@ -18,32 +18,29 @@ pub struct JobOutcome {
     pub error_message: Option<String>,
 }
 
-/// Processes one queue item atomically: skip-if-done, probe, encode `.part.mkv`, verify, rename.
-pub async fn process_queue_item(
-    item: &QueueItem,
-    config: &EncodeConfig,
-    shader_dir: &Path,
-    progress_tx: mpsc::Sender<(u64, JobProgress)>,
-    cancel_rx: watch::Receiver<bool>,
-) -> JobOutcome {
-    if config.skip_if_done && item.output_path.is_file() {
-        let size = tokio::fs::metadata(&item.output_path)
-            .await
-            .map(|m| m.len())
-            .unwrap_or(0);
-        return JobOutcome {
-            id: item.id,
-            state: JobState::Skipped,
-            duration_secs: item.duration_secs,
-            output_bytes: size,
-            error_message: None,
-        };
-    }
+/// Job settings captured when the batch starts.
+pub struct BatchJob<'a> {
+    pub item: &'a QueueItem,
+    pub config: &'a EncodeConfig,
+    pub shader_dir: &'a Path,
+}
 
-    match run_atomic_encode(item, config, shader_dir, progress_tx, cancel_rx).await {
-        Ok((duration_secs, output_bytes)) => JobOutcome {
+pub async fn process_queue_item(
+    job: BatchJob<'_>,
+    progress_tx: mpsc::Sender<(u64, JobProgress)>,
+    mut cancel_rx: watch::Receiver<bool>,
+) -> JobOutcome {
+    let item = job.item;
+    let encode_cancel = cancel_rx.clone();
+    let result = tokio::select! {
+        biased;
+        _ = cancel_rx.wait_for(|stop| *stop) => Err(AppError::Cancelled),
+        result = run_atomic_encode(job, progress_tx, encode_cancel) => result,
+    };
+    match result {
+        Ok((state, duration_secs, output_bytes)) => JobOutcome {
             id: item.id,
-            state: JobState::Done,
+            state,
             duration_secs,
             output_bytes,
             error_message: None,
@@ -66,24 +63,33 @@ pub async fn process_queue_item(
 }
 
 async fn run_atomic_encode(
-    item: &QueueItem,
-    config: &EncodeConfig,
-    shader_dir: &Path,
+    job: BatchJob<'_>,
     progress_tx: mpsc::Sender<(u64, JobProgress)>,
     cancel_rx: watch::Receiver<bool>,
-) -> Result<(f64, u64), AppError> {
+) -> Result<(JobState, f64, u64), AppError> {
+    let BatchJob {
+        item,
+        config,
+        shader_dir,
+    } = job;
     let media = probe_media(&item.input_path).await?;
     let dims = item.resolution.dimensions(media.width, media.height);
+    if config.skip_if_done && item.output_path.try_exists()? {
+        let existing = verify_encoded_output(&media, &item.output_path, dims).await
+            .map_err(|_| AppError::InvalidOutput(
+                "Existing file failed checks. Choose another output folder or move the file and retry.".into()
+            ))?;
+        return Ok((
+            JobState::Skipped,
+            media.duration_secs,
+            existing.file_size_bytes,
+        ));
+    }
     let bundle = build_shader_bundle(shader_dir, item.preset)?;
     let cache = shader_cache_dir();
     let filter = EncodeConfig::libplacebo_filter(dims, &bundle, Some(&cache), "yuv420p10le");
 
-    if let Some(parent) = item.output_path.parent() {
-        tokio::fs::create_dir_all(parent).await?;
-    }
-    let part_path = EncodeConfig::part_path(&item.output_path);
-    cleanup_part_file(&part_path).await;
-
+    let part = create_partial(&item.output_path).await?;
     let item_cfg = EncodeConfig {
         preset: item.preset,
         crf: item.crf,
@@ -92,33 +98,55 @@ async fn run_atomic_encode(
     };
     let args = item_cfg.build_encode_args(&EncodeRequest {
         input: &item.input_path,
-        output: &part_path,
+        output: part.path(),
         filter_graph: &filter,
         sample_window: None,
     });
 
-    let (inner_tx, mut inner_rx) = mpsc::channel::<JobProgress>(16);
-    let id = item.id;
-    let forward = tokio::spawn(async move {
-        while let Some(prog) = inner_rx.recv().await {
-            let _ = progress_tx.try_send((id, prog));
+    encode(
+        item,
+        &args,
+        media.estimated_frames,
+        (progress_tx, cancel_rx),
+    )
+    .await?;
+    let output = verify_encoded_output(&media, part.path(), dims).await?;
+    if config.skip_if_done {
+        part.persist_noclobber(&item.output_path)
+    } else {
+        part.persist(&item.output_path)
+    }
+    .map_err(|err| err.error)?;
+    Ok((JobState::Done, media.duration_secs, output.file_size_bytes))
+}
+
+async fn create_partial(output: &Path) -> Result<tempfile::NamedTempFile, AppError> {
+    let parent = output
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    tokio::fs::create_dir_all(parent).await?;
+    let part = tempfile::Builder::new()
+        .prefix(".urushi-")
+        .suffix(".part.mkv")
+        .tempfile_in(parent)?;
+    Ok(part)
+}
+
+async fn encode(
+    item: &QueueItem,
+    args: &[String],
+    frames: u64,
+    channels: (mpsc::Sender<(u64, JobProgress)>, watch::Receiver<bool>),
+) -> Result<(), AppError> {
+    let (progress_tx, cancel_rx) = channels;
+    let (tx, mut rx) = mpsc::channel(16);
+    let run = run_ffmpeg_with_progress(args, frames, tx, cancel_rx);
+    let forward = async {
+        while let Some(prog) = rx.recv().await {
+            let _ = progress_tx.try_send((item.id, prog));
         }
-    });
-
-    let encode_res =
-        run_ffmpeg_with_progress(&args, media.estimated_frames, inner_tx, cancel_rx).await;
-    let _ = forward.await;
-    if let Err(err) = encode_res {
-        cleanup_part_file(&part_path).await;
-        return Err(err);
-    }
-
-    if let Err(err) = verify_encoded_output(&media, &part_path).await {
-        cleanup_part_file(&part_path).await;
-        return Err(err);
-    }
-
-    let size = tokio::fs::metadata(&part_path).await?.len();
-    tokio::fs::rename(&part_path, &item.output_path).await?;
-    Ok((media.duration_secs, size))
+    };
+    let (result, ()) = tokio::join!(run, forward);
+    result
 }

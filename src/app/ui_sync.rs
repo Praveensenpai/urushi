@@ -73,6 +73,11 @@ fn sample_projection_strings(guard: &AppState, preset_ready: bool) -> (String, S
                 est_size,
             )
         }
+        None if !guard.probe.checks.is_empty() && !guard.probe.ready_for_baking() => (
+            "Open Preflight to review failed checks.".into(),
+            "—".into(),
+            "—".into(),
+        ),
         None if preset_ready || guard.probe.checks.is_empty() => (
             "Run Verify 5s to measure real FPS & size.".to_string(),
             "—".to_string(),
@@ -156,7 +161,7 @@ pub fn refresh_inspector_on_ui(weak: &Weak<MainWindow>, state: &SharedState) {
     });
 }
 
-fn to_batch_row(item: &QueueItem) -> BatchRow {
+fn to_batch_row(item: &QueueItem, conflict: bool) -> BatchRow {
     let eta = item
         .progress
         .eta_secs(item.duration_secs)
@@ -164,7 +169,7 @@ fn to_batch_row(item: &QueueItem) -> BatchRow {
         .unwrap_or_else(|| "—".to_string());
     let metrics = match item.state {
         JobState::Skipped => format!(
-            "Output already exists · {}",
+            "Output exists · {}",
             format_bytes(item.progress.out_size_bytes)
         ),
         JobState::Done => format!("Verified · {}", format_bytes(item.progress.out_size_bytes)),
@@ -193,7 +198,11 @@ fn to_batch_row(item: &QueueItem) -> BatchRow {
             item.progress.fraction(item.duration_secs)
         },
         metrics: SharedString::from(metrics),
-        error: SharedString::from(item.error_message.clone().unwrap_or_default()),
+        error: if conflict {
+            format!("Output conflict · {}", item.output_path.display()).into()
+        } else {
+            SharedString::from(item.error_message.clone().unwrap_or_default())
+        },
     }
 }
 
@@ -205,7 +214,13 @@ pub fn refresh_batch_on_ui(weak: &Weak<MainWindow>, state: &SharedState) {
         .iter()
         .filter(|q| q.state == JobState::Pending)
         .count();
+    let conflicts = super::batch::conflicts(&guard.queue);
+    let queued = guard
+        .active_file
+        .as_ref()
+        .is_some_and(|file| super::batch::already_queued(&guard, file));
     let can_start = pending > 0
+        && conflicts.is_empty()
         && guard.sample_cancel.is_none()
         && guard.probe.ready_for_baking()
         && guard.probe.shader_dir.is_some();
@@ -220,23 +235,12 @@ pub fn refresh_batch_on_ui(weak: &Weak<MainWindow>, state: &SharedState) {
             .unwrap_or_else(|| "Same folder as input".to_string()),
     );
     let count = guard.queue.len() as i32;
-    let done = guard
+    let footer = batch_footer(&guard, pending, can_start, !conflicts.is_empty());
+    let rows: Vec<BatchRow> = guard
         .queue
         .iter()
-        .filter(|q| q.state == JobState::Done)
-        .count();
-    let footer = if running {
-        format!("Running batch · {done}/{count} done")
-    } else if guard.sample_cancel.is_some() {
-        "Verifying a sample in Compare".to_owned()
-    } else if pending > 0 && !can_start {
-        "Check Preflight before starting".to_owned()
-    } else if count == 0 {
-        "Idle".to_string()
-    } else {
-        format!("{pending} pending · {done} done · {count} total")
-    };
-    let rows: Vec<BatchRow> = guard.queue.iter().map(to_batch_row).collect();
+        .map(|q| to_batch_row(q, conflicts.contains(&q.id)))
+        .collect();
     let _ = weak.upgrade_in_event_loop(move |ui| {
         ui.set_batch_running(running);
         ui.set_can_start_batch(can_start);
@@ -244,9 +248,44 @@ pub fn refresh_batch_on_ui(weak: &Weak<MainWindow>, state: &SharedState) {
         ui.set_output_template(template);
         ui.set_output_dir_label(dir_label);
         ui.set_batch_count(count);
+        ui.set_already_queued(queued);
         ui.set_batch_footer_summary(SharedString::from(footer));
         ui.set_batch_rows(ModelRc::from(Rc::new(VecModel::from(rows))));
     });
+}
+
+fn batch_footer(guard: &AppState, pending: usize, can_start: bool, conflict: bool) -> String {
+    let count = guard.queue.len();
+    let done = guard
+        .queue
+        .iter()
+        .filter(|q| q.state == JobState::Done)
+        .count();
+    let skipped = guard
+        .queue
+        .iter()
+        .filter(|q| q.state == JobState::Skipped)
+        .count();
+    let failed = guard
+        .queue
+        .iter()
+        .filter(|q| q.state == JobState::Failed)
+        .count();
+    if conflict {
+        "Output conflict. Remove duplicate jobs or change the output folder.".into()
+    } else if guard.batch_cancel_tx.is_some() {
+        format!("Running batch · {done} done · {skipped} skipped · {failed} failed")
+    } else if guard.sample_cancel.is_some() {
+        "Verifying a sample in Compare".to_owned()
+    } else if pending > 0 && !can_start {
+        "Check Preflight before starting".to_owned()
+    } else if count == 0 {
+        "Idle".to_string()
+    } else {
+        format!(
+            "{pending} pending · {done} done · {skipped} skipped · {failed} failed · {count} total"
+        )
+    }
 }
 
 pub fn apply_probe_to_ui(ui: &MainWindow, report: &ProbeReport) {

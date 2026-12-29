@@ -38,11 +38,17 @@ fn apply_flag(
         "--mode" => opts.preset = Some(parse_mode(&next_value(iter, "--mode")?)?),
         "--timestamp" => {
             let secs: f64 = parse_num(&next_value(iter, "--timestamp")?, "--timestamp")?;
+            if !secs.is_finite() {
+                return Err(AppError::InvalidArg("--timestamp must be finite".into()));
+            }
             opts.timestamp_secs = Some(secs.max(0.0));
         }
         "--view" => opts.view = Some(parse_view(&next_value(iter, "--view")?)?),
         "--split" => {
             let ratio: f32 = parse_num(&next_value(iter, "--split")?, "--split")?;
+            if !ratio.is_finite() {
+                return Err(AppError::InvalidArg("--split must be finite".into()));
+            }
             opts.split_ratio = Some(ratio.clamp(0.02, 0.98));
         }
         "--compare" => opts.compare_mode = Some(parse_compare(&next_value(iter, "--compare")?)?),
@@ -125,6 +131,15 @@ fn next_value(iter: &mut impl Iterator<Item = String>, flag: &str) -> Result<Str
 mod tests {
     use super::parse_args;
     use crate::domain::preset::ShaderPreset;
+
+    #[test]
+    fn rejects_non_finite_positions() {
+        for flag in ["--timestamp", "--split"] {
+            for value in ["NaN", "inf", "-inf"] {
+                assert!(parse_args([flag, value].map(String::from)).is_err());
+            }
+        }
+    }
 
     #[test]
     fn parses_launch_flags() {

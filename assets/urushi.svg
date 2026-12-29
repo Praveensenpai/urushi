@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64">
+  <title>Urushi</title>
+  <rect x="1" y="1" width="62" height="62" rx="10" fill="#101014" stroke="#3B6191" stroke-width="2"/>
+  <path fill="#74AAFF" d="M10 17 20 11v22a12 12 0 0 0 24 0v-9l10-6v15a22 22 0 0 1-44 0Z"/>
+  <path fill="#59D9D2" d="M44 11h10v3l-10 6Z"/>
+  <path fill="#F2F1EE" d="M27 17 41 26 27 35Z"/>
+</svg>

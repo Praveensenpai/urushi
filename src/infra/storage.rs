@@ -20,12 +20,7 @@ pub fn load_config() -> EncodeConfig {
 }
 
 pub fn save_config(cfg: &EncodeConfig) -> Result<(), AppError> {
-    let dir = app_config_dir();
-    fs::create_dir_all(&dir)?;
-    let path = dir.join("config.json");
-    let body = serde_json::to_string_pretty(cfg)?;
-    fs::write(path, body)?;
-    Ok(())
+    save_json("config.json", cfg)
 }
 
 pub fn load_queue() -> Vec<QueueItem> {
@@ -47,10 +42,14 @@ pub fn load_queue() -> Vec<QueueItem> {
 }
 
 pub fn save_queue(items: &[QueueItem]) -> Result<(), AppError> {
+    save_json("queue.json", items)
+}
+
+fn save_json(name: &str, value: &(impl serde::Serialize + ?Sized)) -> Result<(), AppError> {
     let dir = app_config_dir();
     fs::create_dir_all(&dir)?;
-    let path = dir.join("queue.json");
-    let body = serde_json::to_string_pretty(items)?;
-    fs::write(path, body)?;
+    let mut temp = tempfile::NamedTempFile::new_in(&dir)?;
+    serde_json::to_writer_pretty(&mut temp, value)?;
+    temp.persist(dir.join(name)).map_err(|err| err.error)?;
     Ok(())
 }

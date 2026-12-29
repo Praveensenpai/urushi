@@ -79,7 +79,8 @@ verify_checksum() {
     elif command -v shasum >/dev/null 2>&1; then
         (cd "$dir" && shasum -a 256 -c "$sha_file" >&2)
     else
-        log_warn "Neither sha256sum nor shasum found; skipping checksum verification."
+        log_error "Install sha256sum or shasum to verify the download."
+        exit 1
     fi
 }
 
@@ -119,7 +120,10 @@ install_macos_app() {
     [ "$bundle_ver" = "latest" ] && bundle_ver="0.0.0"
     escaped_bin="$(printf '%s' "$bin_path" | sed "s/'/'\\\\''/g")"
 
-    mkdir -p "$macos_dir"
+    mkdir -p "$macos_dir" "${contents}/Resources"
+    if [ -f "${TMP_DIR}/urushi.icns" ]; then
+        install -m 644 "${TMP_DIR}/urushi.icns" "${contents}/Resources/urushi.icns"
+    fi
     cat > "${contents}/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -127,6 +131,7 @@ install_macos_app() {
 <dict>
     <key>CFBundleName</key><string>${APP_NAME}</string>
     <key>CFBundleDisplayName</key><string>${APP_NAME}</string>
+    <key>CFBundleIconFile</key><string>urushi.icns</string>
     <key>CFBundleIdentifier</key><string>${APP_ID}</string>
     <key>CFBundleExecutable</key><string>${APP_NAME}</string>
     <key>CFBundlePackageType</key><string>APPL</string>
@@ -156,12 +161,18 @@ install_linux_desktop() {
     local apps_dir="${data_home}/applications"
     local desktop_file="${apps_dir}/${BIN_NAME}.desktop"
 
+    local icons_dir="${data_home}/icons/hicolor/scalable/apps"
     mkdir -p "$apps_dir"
+    if [ -f "${TMP_DIR}/urushi.svg" ]; then
+        mkdir -p "$icons_dir"
+        install -m 644 "${TMP_DIR}/urushi.svg" "${icons_dir}/${BIN_NAME}.svg"
+    fi
     cat > "$desktop_file" <<EOF
 [Desktop Entry]
 Type=Application
 Name=${APP_NAME}
 Comment=Bake Anime4K HQ shaders into video files
+Icon=${BIN_NAME}
 Exec="${bin_path}" %f
 Terminal=false
 Categories=AudioVideo;Video;

@@ -14,6 +14,8 @@ pub struct MediaInfo {
     pub fps: f64,
     pub estimated_frames: u64,
     pub codec: String,
+    pub pixel_format: String,
+    pub attachments: usize,
     pub audio_streams: usize,
     pub subtitle_streams: usize,
     pub file_size_bytes: u64,
@@ -108,14 +110,7 @@ fn parse_media_json(json: &Value) -> Result<MediaInfo, AppError> {
 
     let duration_secs = video_duration(video, json);
     let estimated_frames = (duration_secs * fps).round() as u64;
-    let audio_streams = streams
-        .iter()
-        .filter(|s| s.get("codec_type").and_then(Value::as_str) == Some("audio"))
-        .count();
-    let subtitle_streams = streams
-        .iter()
-        .filter(|s| s.get("codec_type").and_then(Value::as_str) == Some("subtitle"))
-        .count();
+    let stream_count = |kind: &str| streams.iter().filter(|s| s["codec_type"] == kind).count();
     let file_size_bytes = json["format"]["size"]
         .as_str()
         .and_then(|s| s.parse::<u64>().ok())
@@ -129,8 +124,10 @@ fn parse_media_json(json: &Value) -> Result<MediaInfo, AppError> {
         fps,
         estimated_frames,
         codec,
-        audio_streams,
-        subtitle_streams,
+        pixel_format: video["pix_fmt"].as_str().unwrap_or_default().into(),
+        attachments: stream_count("attachment"),
+        audio_streams: stream_count("audio"),
+        subtitle_streams: stream_count("subtitle"),
         file_size_bytes,
     })
 }
@@ -146,6 +143,7 @@ fn video_duration(video: &Value, json: &Value) -> f64 {
         })
         .filter(|duration| duration.is_finite() && *duration > 0.0)
         .or_else(|| json["format"]["duration"].as_str()?.parse().ok())
+        .filter(|duration| duration.is_finite() && *duration > 0.0)
         .unwrap_or(0.0)
 }
 
@@ -153,10 +151,27 @@ fn video_duration(video: &Value, json: &Value) -> f64 {
 pub async fn verify_encoded_output(
     source: &MediaInfo,
     output_path: &Path,
+    dims: (u32, u32),
 ) -> Result<MediaInfo, AppError> {
     let out = probe_media(output_path).await?;
-    let tolerance = (source.duration_secs * 0.02).max(1.5);
-    if (out.duration_secs - source.duration_secs).abs() > tolerance {
+    validate_output(source, &out, dims)?;
+    Ok(out)
+}
+
+fn validate_output(source: &MediaInfo, out: &MediaInfo, dims: (u32, u32)) -> Result<(), AppError> {
+    if (out.width, out.height) != dims
+        || out.codec != "hevc"
+        || out.pixel_format != crate::domain::config::ENCODER_PIX_FMT
+    {
+        return Err(AppError::Verify(
+            "expected 10-bit HEVC at the selected resolution".into(),
+        ));
+    }
+    if out.attachments != source.attachments {
+        return Err(AppError::Verify("attachment count mismatch".into()));
+    }
+    let tolerance = (2.0 / source.fps).clamp(0.1, 1.5);
+    if out.duration_secs <= 0.0 || (out.duration_secs - source.duration_secs).abs() > tolerance {
         return Err(AppError::Verify(format!(
             "duration mismatch: source {:.2}s vs output {:.2}s",
             source.duration_secs, out.duration_secs
@@ -174,7 +189,7 @@ pub async fn verify_encoded_output(
             source.subtitle_streams, out.subtitle_streams
         )));
     }
-    Ok(out)
+    Ok(())
 }
 
 fn parse_ratio(raw: &str) -> Option<f64> {
@@ -191,6 +206,30 @@ fn parse_ratio(raw: &str) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::parse_ratio;
+
+    #[test]
+    fn validates_video_format_duration_and_preserved_attachments() {
+        let source = super::parse_media_json(&serde_json::json!({
+            "streams": [
+                {"codec_type":"video", "codec_name":"h264", "width":640, "height":360},
+                {"codec_type":"attachment"}
+            ],
+            "format":{"duration":"25.0"}
+        }))
+        .expect("input metadata");
+        let mut out = source.clone();
+        let dims = (640, 360);
+        assert!(super::validate_output(&source, &out, dims).is_err());
+        out.codec = "hevc".into();
+        out.pixel_format = "yuv420p10le".into();
+        assert!(super::validate_output(&source, &out, dims).is_ok());
+        assert!(super::validate_output(&source, &out, (1920, 1080)).is_err());
+        out.duration_secs = 24.0;
+        assert!(super::validate_output(&source, &out, dims).is_err());
+        out.duration_secs = source.duration_secs;
+        out.attachments = 0;
+        assert!(super::validate_output(&source, &out, dims).is_err());
+    }
 
     #[test]
     fn parses_rational_fps() {

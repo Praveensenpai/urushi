@@ -25,27 +25,16 @@ export component AppHeader inherits Rectangle {
         height: root.height;
         alignment: start;
         spacing: 8px;
-        Rectangle {
-            width: 26px;
-            height: 26px;
+        Image {
+            source: @image-url("../assets/urushi.svg");
+            width: 32px;
+            height: 32px;
             y: (parent.height - self.height) / 2;
-            border-radius: Theme.radius-card;
-            background: Theme.selection;
-            border-width: 1px;
-            border-color: Theme.selection-border;
-            Text {
-                text: "漆";
-                color: Theme.blue;
-                font-size: 13px;
-                font-weight: 700;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
         }
         Text {
             text: "Urushi";
             color: Theme.ink;
-            font-size: 14px;
+            font-size: 16px;
             font-weight: 600;
             vertical-alignment: center;
         }
@@ -57,7 +46,7 @@ export component AppHeader inherits Rectangle {
         }
         if !root.is-narrow && root.has-video: Rectangle {
             height: 28px;
-            max-width: Math.min(280px, root.width / 2 - 355px);
+            max-width: Math.min(280px, root.width / 2 - 370px);
             y: (parent.height - self.height) / 2;
             border-radius: Theme.radius-control;
             background: Theme.header;

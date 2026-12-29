@@ -5,12 +5,12 @@ on:
     branches: [main]
     paths-ignore:
       - '**.md'
-      - 'assets/**'
+      - 'assets/*.png'
       - 'LICENSE'
   pull_request:
     paths-ignore:
       - '**.md'
-      - 'assets/**'
+      - 'assets/*.png'
       - 'LICENSE'
 
 jobs:
