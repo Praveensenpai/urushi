@@ -109,7 +109,7 @@ impl ProbeReport {
         if cfg!(windows) {
             return match tool {
                 "ffmpeg" | "ffprobe" | "libplacebo" => {
-                    "Extract the full ZIP. Keep ffmpeg.exe and ffprobe.exe beside Urushi.exe."
+                    "Reinstall Urushi with the Windows installer, or keep ffmpeg.exe and ffprobe.exe beside Urushi.exe."
                 }
                 "mpv" => "Optional. Put mpv.exe beside Urushi.exe or on PATH.",
                 "shaders" => "Check that Urushi can write to Local AppData.",

@@ -4,94 +4,125 @@
 
 # Urushi
 
-**Preview Anime4K on your videos and save an enhanced copy.**<br>
-Compare the picture before and after, then process one episode or a whole season.
+**Preview Anime4K upscaling on your videos and save an enhanced copy.**<br>
+Compare before and after on any frame, then process one episode or a whole season.
 
-[![Download Windows x64 ZIP](https://img.shields.io/badge/Download-Windows_x64_ZIP-74AAFF?style=for-the-badge)](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-windows-x86_64.zip)
-[![Set up macOS](https://img.shields.io/badge/macOS-Setup-ffffff?style=for-the-badge&logo=apple)](#macos-and-linux)
-[![Set up Linux](https://img.shields.io/badge/Linux-Setup-FCC624?style=for-the-badge&logo=linux)](#macos-and-linux)
-[![All downloads](https://img.shields.io/badge/All_downloads-303030?style=for-the-badge&logo=github)](https://github.com/Praveensenpai/urushi/releases/latest)
-
-**Windows** · [Download the ZIP](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-windows-x86_64.zip), choose **Extract All**, then open **Urushi.exe**.
+[![Windows](https://img.shields.io/badge/Windows-Install-3b6191?style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2YyZjFlZSI%2BPHBhdGggZD0iTTAgMy40NDlMOS43NSAyLjF2OS40NTFIMG0xMC45NDktOS42MDJMMjQgMHYxMS40SDEwLjk0OU0wIDEyLjZoOS43NXY5LjQ1MUwwIDIwLjY5OU0xMC45NDkgMTIuNkgyNFYyNGwtMTIuOS0xLjgwMSIvPjwvc3ZnPg%3D%3D&labelColor=1e1f22)](#windows)
+[![macOS](https://img.shields.io/badge/macOS-Install-d8b4fe?style=for-the-badge&logo=apple&logoColor=F2F1EE&labelColor=1e1f22)](#macos)
+[![Linux](https://img.shields.io/badge/Linux-Install-59d9d2?style=for-the-badge&logo=linux&logoColor=F2F1EE&labelColor=1e1f22)](#linux)
+[![All Releases](https://img.shields.io/badge/Releases-All_Downloads-2c2d30?style=for-the-badge&logo=github&logoColor=F2F1EE&labelColor=1e1f22)](https://github.com/Praveensenpai/urushi/releases/latest)
 
 </div>
 
 ![Urushi showing the original frame on the left and an Anime4K preview on the right](assets/compare.png)
 
-## Quick start
+## Install
 
-1. Click **Open** and choose a video. For your first try, leave the settings as they are.
-2. Drag the white line across a face or a detailed background to compare the original on the left with the preview on the right.
-3. Click **Verify 5s** to try a short clip and estimate the finished file size. **Five seconds is the length of the clip.** Processing it can take longer. Click **Cancel** or press **Esc** to stop.
-4. Click **Add to Batch**, then open **Batch**. Use **Add Files** to include more episodes.
-5. Check **Output Folder** and click **Start Batch** to save the full video.
+All six Anime4K HQ presets are built in. You need a graphics card that supports Vulkan with up-to-date drivers. **mpv** is optional and only needed if you want smooth motion playback with the same preset.
 
-By default, Urushi saves `Episode 01.urushi.mkv` beside `Episode 01.mkv`. Your original stays in place. The new file keeps the audio tracks, subtitles and attached fonts.
+### Windows
 
-## Requirements
+[![Download Windows x64 Installer](https://img.shields.io/badge/Download-Windows_x64_Installer-3b6191?style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2YyZjFlZSI%2BPHBhdGggZD0iTTAgMy40NDlMOS43NSAyLjF2OS40NTFIMG0xMC45NDktOS42MDJMMjQgMHYxMS40SDEwLjk0OU0wIDEyLjZoOS43NXY5LjQ1MUwwIDIwLjY5OU0xMC45NDkgMTIuNkgyNFYyNGwtMTIuOS0xLjgwMSIvPjwvc3ZnPg%3D%3D&labelColor=1e1f22)](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-windows-x86_64-setup.exe)
 
-Urushi includes all six Anime4K HQ presets. Open **Preflight** to check that your computer is ready. The **mpv** player is optional and only needed for motion playback.
-
-### Windows x64
-
-1. **[Download Urushi for Windows x64 (.zip)](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-windows-x86_64.zip)**.
-2. Open your **Downloads** folder. Right-click `urushi-windows-x86_64.zip`, choose **Extract All**, then click **Extract**.
-3. Open the extracted folder and double-click **Urushi.exe**. No installer is needed.
-
-Keep `ffmpeg.exe` and `ffprobe.exe` in the same folder as `Urushi.exe`. Both are included. You need a graphics card that supports Vulkan and a current graphics driver.
+1. Download and run `urushi-windows-x86_64-setup.exe`.
+2. Choose **Install for me only** (no admin required) or **Install for all users**.
+3. Keep **Add Urushi, ffmpeg, and ffprobe to PATH** checked if you want `ffmpeg` and `ffprobe` available in terminals.
+4. Open **Urushi** from the Start Menu. Both `ffmpeg.exe` and `ffprobe.exe` are installed with it.
 
 <details>
-<summary>How to check the unsigned Windows download</summary>
+<summary>Portable ZIP and checksum verification (Windows SmartScreen / SHA-256)</summary>
 
-Download the [SHA-256 checksum](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-windows-x86_64.zip.sha256) and open it in a text editor. In the folder containing the ZIP, open PowerShell and run this command.
+[![Download Windows x64 Portable ZIP](https://img.shields.io/badge/Download-Windows_x64_ZIP-2c2d30?style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2YyZjFlZSI%2BPHBhdGggZD0iTTAgMy40NDlMOS43NSAyLjF2OS40NTFIMG0xMC45NDktOS42MDJMMjQgMHYxMS40SDEwLjk0OU0wIDEyLjZoOS43NXY5LjQ1MUwwIDIwLjY5OU0xMC45NDkgMTIuNkgyNFYyNGwtMTIuOS0xLjgwMSIvPjwvc3ZnPg%3D%3D&labelColor=1e1f22)](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-windows-x86_64.zip)
+
+For a portable setup with no installer, extract the entire ZIP and keep `ffmpeg.exe` and `ffprobe.exe` beside `Urushi.exe`.
+
+Because Urushi is not code-signed yet, Windows SmartScreen may show a warning on first launch. To confirm the file matches the official release, download the [installer SHA-256 checksum](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-windows-x86_64-setup.exe.sha256) (or [ZIP checksum](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-windows-x86_64.zip.sha256)) and open it in a text editor. Then open PowerShell inside your Downloads folder and run:
 
 ```powershell
-Get-FileHash .\urushi-windows-x86_64.zip
+Get-FileHash .\urushi-windows-x86_64-setup.exe
 ```
 
-Compare the letters and numbers under **Hash** with the checksum. Capitalization doesn't matter. If they differ, discard the ZIP and download it again.
+Compare the value under **Hash** with the checksum file (letter case does not matter). If they do not match, delete the download and try again.
 
 </details>
 
-### macOS and Linux
+### macOS
 
-**1. Install the video tools** in Terminal.
+1. Install the required video tool in Terminal using [Homebrew](https://brew.sh/):
 
-- On **macOS**, install [Homebrew](https://brew.sh/) if needed, then run `brew install ffmpeg-full`.
-- On **Arch Linux**, run `sudo pacman -S ffmpeg libplacebo vulkan-icd-loader`.
-- **Other Linux distributions** need ffprobe, FFmpeg with libplacebo and libx265, and a Vulkan driver for the graphics card.
+```bash
+brew install ffmpeg-full
+```
 
-**2. Copy this line into Terminal and press Enter.** The installer picks the right download for Apple Silicon, Intel Macs or x86-64 Linux and checks the file before installing it.
+2. Install Urushi. The installer automatically picks Apple Silicon or Intel, verifies the download checksum, and adds an app entry:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Praveensenpai/urushi/main/install.sh | bash
 ```
 
-**3. Search for Urushi** in Spotlight on Mac or in your Linux applications menu.
+3. Open **Spotlight**, search for **Urushi**, and launch it.
 
 <details>
 <summary>Manual downloads and installer options</summary>
 
-[![Apple Silicon](https://img.shields.io/badge/Mac-Apple_Silicon-74AAFF?style=for-the-badge&logo=apple)](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-macos-arm64.tar.gz)
-[![Intel Mac](https://img.shields.io/badge/Mac-Intel-74AAFF?style=for-the-badge&logo=apple)](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-macos-x86_64.tar.gz)
-[![Linux x86_64](https://img.shields.io/badge/Linux-x86__64-FCC624?style=for-the-badge&logo=linux)](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-x86_64-linux.tar.gz)
+[![Download macOS Apple Silicon](https://img.shields.io/badge/Download-macOS_Apple_Silicon-d8b4fe?style=for-the-badge&logo=apple&logoColor=F2F1EE&labelColor=1e1f22)](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-macos-arm64.tar.gz)
+[![Download macOS Intel](https://img.shields.io/badge/Download-macOS_Intel-d8b4fe?style=for-the-badge&logo=apple&logoColor=F2F1EE&labelColor=1e1f22)](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-macos-x86_64.tar.gz)
 
-Extract the archive and run `./urushi` from the extracted folder. The installer also creates a launcher and places the executable in `~/.local/bin`. It accepts `--dir PATH`, `--version vX.Y.Z` and `--no-app`.
+Extract the archive and run `./urushi` from the extracted folder. The installer places the executable in `~/.local/bin` and accepts `--dir PATH`, `--version TAG`, `--no-app`, and `--dry-run`.
 
 </details>
+
+### Linux
+
+1. Install the required video tools and Vulkan driver:
+
+- On **Arch Linux**:
+
+```bash
+sudo pacman -S ffmpeg libplacebo vulkan-icd-loader
+```
+
+- On **other distributions**, install `ffprobe`, `ffmpeg` (with `libplacebo` and `libx265`), and the Vulkan driver for your graphics card.
+
+2. Install Urushi (64-bit `x86_64`). The installer verifies the download checksum and adds an applications menu entry:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Praveensenpai/urushi/main/install.sh | bash
+```
+
+3. Open **Urushi** from your applications menu.
+
+<details>
+<summary>Manual download and installer options</summary>
+
+[![Download Linux x64](https://img.shields.io/badge/Download-Linux_x64-59d9d2?style=for-the-badge&logo=linux&logoColor=F2F1EE&labelColor=1e1f22)](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-x86_64-linux.tar.gz)
+
+Extract the archive and run `./urushi` from the extracted folder. The installer places the executable in `~/.local/bin` and accepts `--dir PATH`, `--version TAG`, `--no-app`, and `--dry-run`.
+
+</details>
+
+## Quick start
+
+1. Click **Open** and pick a video. Leave the default settings for your first try.
+2. Drag the white divider line across a face or detailed background to compare the original (left) with the preview (right).
+3. Click **Verify 5s** to create a short test clip and estimate the final file size. **Five seconds is the length of the clip**, so processing it can take longer. Click **Cancel** or press **Esc** to stop.
+4. Click **Add to Batch**, then open **Batch**. Use **Add Files** to queue more episodes.
+5. Check **Output Folder** and click **Start Batch**.
+
+By default, Urushi saves `Episode 01.urushi.mkv` next to `Episode 01.mkv`. Your original file stays untouched, and all audio tracks, subtitles, and attached fonts are kept as they are.
 
 ## Adjust the picture
 
 | What you want to do | What to click |
 | --- | --- |
-| Try a different look | Open **Inspector** and switch between the six presets on the same frame. |
-| See both pictures in full | Choose **Side-by-Side**. In **Split**, hold **Space** to see the original. |
-| Inspect a corner | Choose **200%** or **400%**, then drag the picture. Double-click to center it or choose **Fit** to see the whole frame. |
-| Keep the original dimensions | Choose **Source**. You can also choose **1080p**, **1440p** or **2160p**. |
-| Try a smaller file | Choose **CRF 16**. **CRF 14** usually keeps more detail and takes more space. Run **Verify 5s** again to compare. |
+| Try a different look | Open **Inspector** and switch between the six Anime4K HQ presets on the same frame. |
+| See both pictures side by side | Click **Side-by-Side**. In **Split** view, hold **Space** to peek at the original. |
+| Check small details | Click **200%** or **400%**, then drag the picture to pan. Double-click to recenter, or click **Fit** for the whole frame. |
+| Pick the output size | Choose **Source** to keep the original dimensions, or pick **1080p**, **1440p**, or **2160p**. |
+| Balance quality and file size | **CRF 14** keeps more detail with a larger file. **CRF 16** makes a smaller file. Run **Verify 5s** again to compare estimates. |
 
 <details>
-<summary>See side-by-side comparison, zoom, sample results, Batch and Preflight</summary>
+<summary>See more screenshots</summary>
 
 | Side-by-side comparison | Zoomed detail |
 | :---: | :---: |
@@ -108,38 +139,43 @@ Extract the archive and run `./urushi` from the extracted folder. The installer 
 <details>
 <summary>Why is Baked Sample unavailable?</summary>
 
-**Live Preset** shows a preview. **Baked Sample** shows the actual result of **Verify 5s**. Move the timeline back inside the tested clip to see it again. Changing the video, preset, resolution or quality clears the sample.
+**Live Preset** shows a quick preview of the current frame. **Baked Sample** shows the actual encoded clip from **Verify 5s**. Move the timeline back inside that 5-second clip to view it again. Changing the video, preset, resolution, or quality clears the previous sample.
 
 </details>
 
 <details>
-<summary>What if a file with the same name already exists?</summary>
+<summary>What happens if the output file already exists?</summary>
 
-Leave **Skip if done** on to protect existing files. Urushi checks the format, dimensions, duration and track counts. It can't tell which preset made the file.
+Leave **Skip if done: ON** in **Batch** to protect existing files. Urushi checks the format, dimensions, duration, and track counts (it cannot tell which preset created an existing file).
 
-If the check fails, choose another **Output Folder** and click **Retry**. Only select **Overwrite** if you want to replace an existing output.
+If that check fails, choose another **Output Folder** and click **Retry**. Only switch to **Overwrite: ON** if you want to replace existing files.
 
 </details>
 
 <details>
-<summary>What if Preflight says something is missing?</summary>
+<summary>What if Preflight reports a missing tool or warning?</summary>
 
-Open **Preflight** and check the failed row. On Windows, make sure you extracted the entire ZIP. On Mac, if Urushi can't find [Homebrew’s full FFmpeg](https://formulae.brew.sh/formula/ffmpeg-full), quit Urushi and launch it from Terminal with this command.
+**Preflight** is Urushi's built-in readiness check. Open it and inspect any failed row:
+
+- On **Windows**, reinstall Urushi using `urushi-windows-x86_64-setup.exe`, or if using the portable ZIP, make sure `ffmpeg.exe` and `ffprobe.exe` stay beside `Urushi.exe`.
+- On **macOS**, if Urushi cannot find [Homebrew's full FFmpeg](https://formulae.brew.sh/formula/ffmpeg-full), quit Urushi and launch it from Terminal:
 
 ```bash
 PATH="$(brew --prefix ffmpeg-full)/bin:$PATH" "$HOME/.local/bin/urushi"
 ```
 
-After fixing a missing tool or updating your graphics driver, click **Re-run Probe**. An mpv warning alone won't prevent saving videos.
+After installing a missing tool or updating your graphics driver, click **Re-run Probe**. Warnings for **mpv** or optional hardware encoders (`hevc_vaapi`, `hevc_videotoolbox`, `hevc_nvenc`) are safe to ignore and will not stop you from saving videos.
 
 </details>
 
+## Advanced & Developers
+
 <details>
-<summary>Video format, terminal commands and building from source</summary>
+<summary>Output format, terminal commands, and building from source</summary>
 
-Urushi saves 10-bit HEVC video in an MKV file using libx265 with the slow preset. It copies audio, subtitles and attachments without re-encoding them.
+Urushi encodes 10-bit HEVC video in an MKV file using `libx265` with the `slow` preset. Audio tracks, subtitles, and attachments are copied without re-encoding.
 
-Open a video, test five seconds at the one-minute mark, or print the startup checks as JSON.
+Open a video, test five seconds at the one-minute mark, or print startup checks as JSON:
 
 ```bash
 urushi --file episode.mkv
@@ -147,7 +183,7 @@ urushi --file episode.mkv --timestamp 60 --mode 1 --verify-sample 5
 urushi --probe-json
 ```
 
-To build with Rust, run these commands.
+To build from source with Rust:
 
 ```bash
 git clone https://github.com/Praveensenpai/urushi.git
@@ -159,4 +195,4 @@ cargo build --release
 
 ## License
 
-Urushi uses the [MIT License](LICENSE). The [Anime4K shaders](shaders/LICENSE-Anime4K.txt) have their own license. The Windows ZIP includes unmodified GPLv3 FFmpeg tools from [Gyan’s 9.1 full build](https://github.com/GyanD/codexffmpeg/releases/tag/9.1). See the [Windows notices](WINDOWS.md) and [matching FFmpeg source](https://github.com/Praveensenpai/urushi/releases/latest/download/ffmpeg-9.1-source.tar.gz).
+Urushi uses the [MIT License](LICENSE). The [Anime4K shaders](shaders/LICENSE-Anime4K.txt) have their own license. The Windows installer and ZIP include unmodified GPLv3 FFmpeg tools from [Gyan's 9.1 full build](https://github.com/GyanD/codexffmpeg/releases/tag/9.1). See the [Windows notices](WINDOWS.md) and [matching FFmpeg source](https://github.com/Praveensenpai/urushi/releases/latest/download/ffmpeg-9.1-source.tar.gz).

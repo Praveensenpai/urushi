@@ -3,10 +3,16 @@ param([Parameter(Mandatory)][string]$Binary)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $ProgressPreference = 'SilentlyContinue'
+
+$repoRoot = (Get-Location).Path
+$version = (Select-String -Path (Join-Path $repoRoot 'Cargo.toml') -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches.Groups[1].Value
+if (-not $version) { throw 'Could not read version from Cargo.toml' }
+
 $work = Join-Path $env:RUNNER_TEMP 'Urushi packaging'
 $stage = Join-Path $work 'package'
-$dist = Join-Path $PWD 'dist'
+$dist = Join-Path $repoRoot 'dist'
 $archive = Join-Path $dist 'urushi-windows-x86_64.zip'
+$installer = Join-Path $dist 'urushi-windows-x86_64-setup.exe'
 $source = Join-Path $dist 'ffmpeg-9.1-source.tar.gz'
 New-Item -ItemType Directory -Path $stage, $dist -Force | Out-Null
 
@@ -29,12 +35,24 @@ Copy-Item "$tools\README.txt" "$stage\FFmpeg-build.txt"
 Copy-Item LICENSE "$stage\Urushi-LICENSE.txt"
 Copy-Item shaders/LICENSE-Anime4K.txt $stage
 Copy-Item WINDOWS.md "$stage\README.txt"
+
 7z a -tzip -mx=5 $archive "$stage\*" | Out-Null
-foreach ($file in @($archive, $source)) {
+
+$isccCmd = Get-Command iscc -ErrorAction SilentlyContinue
+$iscc = if ($isccCmd) { $isccCmd.Source } else { "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+if (-not (Test-Path -LiteralPath $iscc)) {
+    throw "Inno Setup compiler (iscc.exe) not found at $iscc"
+}
+$iss = Join-Path $repoRoot '.github\installer\urushi.iss'
+$icon = Join-Path $repoRoot 'assets\urushi.ico'
+& $iscc "/DAppVersion=$version" "/DStageDir=$stage" "/DOutputDir=$dist" "/DIconFile=$icon" $iss
+if (-not (Test-Path -LiteralPath $installer)) {
+    throw "Installer was not generated at $installer"
+}
+
+foreach ($file in @($installer, $archive, $source)) {
     $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
     "$hash  $(Split-Path -Leaf $file)" | Set-Content -LiteralPath "$file.sha256" -Encoding ascii
 }
 
-$extracted = Join-Path $work "User's Videos"
-7z x -y "-o$extracted" $archive | Out-Null
-& "$PSScriptRoot\windows-smoke.ps1" -Directory $extracted -Work $work
+& "$PSScriptRoot\windows-smoke.ps1" -Installer $installer -Work $work

@@ -40,7 +40,7 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test --all-targets
-      - name: Exercise Windows ZIP
+      - name: Build and verify Windows installer and ZIP
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
