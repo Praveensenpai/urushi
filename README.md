@@ -12,7 +12,7 @@ Compare the picture before and after, then process one episode or a whole season
 [![Set up Linux](https://img.shields.io/badge/Linux-Setup-FCC624?style=for-the-badge&logo=linux)](#macos-and-linux)
 [![All downloads](https://img.shields.io/badge/All_downloads-303030?style=for-the-badge&logo=github)](https://github.com/Praveensenpai/urushi/releases/latest)
 
-**Windows** · Choose **Extract All**, then open **Urushi.exe**. Keep the extracted files together.
+**Windows** · [Download the ZIP](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-windows-x86_64.zip), choose **Extract All**, then open **Urushi.exe**.
 
 </div>
 
@@ -34,7 +34,11 @@ Urushi includes all six Anime4K HQ presets. Open **Preflight** to check that you
 
 ### Windows x64
 
-The ZIP includes FFmpeg and ffprobe. Keep both beside `Urushi.exe`. You need a graphics card that supports Vulkan and a current graphics driver.
+1. **[Download Urushi for Windows x64 (.zip)](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-windows-x86_64.zip)**.
+2. Open your **Downloads** folder. Right-click `urushi-windows-x86_64.zip`, choose **Extract All**, then click **Extract**.
+3. Open the extracted folder and double-click **Urushi.exe**. No installer is needed.
+
+Keep `ffmpeg.exe` and `ffprobe.exe` in the same folder as `Urushi.exe`. Both are included. You need a graphics card that supports Vulkan and a current graphics driver.
 
 <details>
 <summary>How to check the unsigned Windows download</summary>
