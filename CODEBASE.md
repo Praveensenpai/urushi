@@ -8,20 +8,20 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 ```
 
 ## 2. Global Constraints & Architecture Patterns
-- **Primary Language**: Rust 2024 edition
-- **Architectural Paradigm**: Slint desktop (app/, domain/, service/, infra/, ui/)
+- **Primary Language**: Rust 2021 edition
+- **Architectural Paradigm**: Role-based (domain/, infra/, api/cli/, tui/)
 - **Hard Constraints**: <400 lines/file, <60 lines/fn, zero production unwrap(), 0 warnings.
-- **Target Distribution**: Linux x86_64, macOS arm64/x86_64 and Windows x64 installer + portable ZIP with FFmpeg tools
+- **Target Distribution**: Linux x86_64 standalone binary
 
 ## 3. Module & Interface Skeleton
 
-### `src/app/batch.rs` (Role: general, Lines: 179)
+### `src/app/batch.rs` (Role: general, Lines: 181)
 - **Responsibility**: Core general logic in src/app/batch.rs
 - **Imports**: use super :: { AppState , SharedState , tasks :: trigger_batch_run , ui_sync :: refresh_batch_on_ui } , use crate :: { MainWindow , domain :: queue :: { JobProgress , JobState , QueueItem } , infra :: storage :: { save_config , save_queue } , } , use slint :: ComponentHandle , use std :: { path :: PathBuf , sync :: Arc } 
 
-### `src/app/cli.rs` (Role: cli, Lines: 171)
+### `src/app/cli.rs` (Role: cli, Lines: 189)
 - **Responsibility**: Core cli logic in src/app/cli.rs
-- **Imports**: use std :: path :: PathBuf , use crate :: domain :: preset :: ShaderPreset , use crate :: error :: AppError 
+- **Imports**: use std :: path :: PathBuf , use crate :: domain :: fps :: OutputFps , use crate :: domain :: preset :: ShaderPreset , use crate :: error :: AppError 
 - **Types & Enums**:
   ```rust
   pub struct LaunchOptions
@@ -31,7 +31,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn parse_args (args : impl IntoIterator < Item = String >) -> Result < LaunchOptions , AppError >
   ```
 
-### `src/app/sample.rs` (Role: general, Lines: 124)
+### `src/app/sample.rs` (Role: general, Lines: 125)
 - **Responsibility**: Core general logic in src/app/sample.rs
 - **Imports**: use super :: { tasks :: trigger_preview , ui_sync :: { refresh_batch_on_ui , refresh_inspector_on_ui } , } , use crate :: service :: sample_verify :: { SampleRequest , run_sample_verify } , use crate :: { MainWindow , app :: SharedState , domain :: queue :: { JobProgress , SampleEstimate } , error :: AppError , } , use slint :: Weak , use std :: time :: { Duration , Instant } , use tokio :: sync :: { mpsc , watch } 
 - **Public Functions & Signatures**:
@@ -39,7 +39,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn start (weak : Weak < MainWindow > , state : SharedState , seconds : u32)
   ```
 
-### `src/app/tasks.rs` (Role: general, Lines: 297)
+### `src/app/tasks.rs` (Role: general, Lines: 302)
 - **Responsibility**: Core general logic in src/app/tasks.rs
 - **Imports**: use std :: path :: PathBuf , use std :: sync :: Arc , use slint :: { SharedString , Weak } , use tokio :: sync :: { mpsc , watch } , use crate :: MainWindow , use crate :: app :: SharedState , use crate :: app :: sample , use crate :: app :: ui_sync :: { apply_probe_to_ui , frame_to_image , refresh_batch_on_ui , refresh_inspector_on_ui , sync_timeline , } , use crate :: domain :: queue :: { JobProgress , JobState , QueueItem } , use crate :: infra :: ffprobe :: probe_media , use crate :: infra :: probe :: run_preflight , use crate :: infra :: storage :: save_queue , use crate :: service :: batch_runner :: { BatchJob , process_queue_item } , use crate :: service :: preview_coord :: PairRequest 
 - **Public Functions & Signatures**:
@@ -50,9 +50,9 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn trigger_batch_run (weak : Weak < MainWindow > , state : SharedState)
   ```
 
-### `src/app/ui_sync.rs` (Role: tui, Lines: 326)
+### `src/app/ui_sync.rs` (Role: tui, Lines: 372)
 - **Responsibility**: Core tui logic in src/app/ui_sync.rs
-- **Imports**: use std :: rc :: Rc , use slint :: { Image , ModelRc , SharedPixelBuffer , SharedString , VecModel , Weak } , use crate :: app :: { AppState , SharedState } , use crate :: domain :: format :: { format_bytes , format_duration , format_fps , format_timestamp } , use crate :: domain :: probe :: ProbeReport , use crate :: domain :: queue :: { JobState , QueueItem } , use crate :: infra :: preview :: RgbaFrame , use crate :: { BatchRow , MainWindow , ProbeRow , ShaderItem } 
+- **Imports**: use std :: rc :: Rc , use slint :: { Image , ModelRc , SharedPixelBuffer , SharedString , VecModel , Weak } , use crate :: app :: { AppState , SharedState } , use crate :: domain :: format :: { format_bytes , format_duration , format_fps , format_timestamp } , use crate :: domain :: fps :: OutputFps , use crate :: domain :: probe :: ProbeReport , use crate :: domain :: queue :: { JobState , QueueItem } , use crate :: infra :: preview :: RgbaFrame , use crate :: { BatchRow , MainWindow , ProbeRow , ShaderItem } 
 - **Public Functions & Signatures**:
   ```rust
   fn frame_to_image (frame : RgbaFrame) -> Image
@@ -62,9 +62,9 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn apply_probe_to_ui (ui : & MainWindow , report : & ProbeReport)
   ```
 
-### `src/app.rs` (Role: general, Lines: 320)
+### `src/app.rs` (Role: general, Lines: 343)
 - **Responsibility**: Core general logic in src/app.rs
-- **Imports**: use std :: path :: PathBuf , use std :: sync :: { Arc , Mutex } , use slint :: ComponentHandle , use tokio :: runtime :: Handle , use tokio :: sync :: watch , use crate :: MainWindow , use crate :: domain :: compare :: { SlotSource , clamp_split } , use crate :: domain :: config :: { CrfChoice , EncodeConfig , ResolutionTarget } , use crate :: domain :: preset :: ShaderPreset , use crate :: domain :: probe :: ProbeReport , use crate :: domain :: queue :: { QueueItem , SampleEstimate } , use crate :: infra :: ffprobe :: MediaInfo , use crate :: infra :: preview :: launch_mpv , use crate :: infra :: storage :: { load_config , load_queue , save_config } , use crate :: service :: preview_coord :: PreviewCoordinator , use batch :: { bind_batch_callbacks , push_queue_item } , use tasks :: { load_active_file , trigger_preflight , trigger_preview } , use ui_sync :: { refresh_batch_on_ui , refresh_inspector_on_ui , sync_timeline } 
+- **Imports**: use std :: path :: PathBuf , use std :: sync :: { Arc , Mutex } , use slint :: ComponentHandle , use tokio :: runtime :: Handle , use tokio :: sync :: watch , use crate :: MainWindow , use crate :: domain :: compare :: { SlotSource , clamp_split } , use crate :: domain :: config :: { CrfChoice , EncodeConfig , ResolutionTarget } , use crate :: domain :: fps :: OutputFps , use crate :: domain :: preset :: ShaderPreset , use crate :: domain :: probe :: ProbeReport , use crate :: domain :: queue :: { QueueItem , SampleEstimate } , use crate :: infra :: ffprobe :: MediaInfo , use crate :: infra :: preview :: launch_mpv , use crate :: infra :: storage :: { load_config , load_queue , save_config } , use crate :: service :: preview_coord :: PreviewCoordinator , use batch :: { bind_batch_callbacks , push_queue_item } , use tasks :: { load_active_file , trigger_preflight , trigger_preview } , use ui_sync :: { refresh_batch_on_ui , refresh_inspector_on_ui , sync_timeline } 
 - **Types & Enums**:
   ```rust
   pub struct AppState
@@ -89,9 +89,9 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn clamp_split (ratio : f32) -> f32
   ```
 
-### `src/domain/config.rs` (Role: domain, Lines: 346)
+### `src/domain/config.rs` (Role: domain, Lines: 350)
 - **Responsibility**: Core domain logic in src/domain/config.rs
-- **Imports**: use std :: path :: { Path , PathBuf } , use serde :: { Deserialize , Serialize } , use crate :: domain :: preset :: ShaderPreset 
+- **Imports**: use std :: path :: { Path , PathBuf } , use serde :: { Deserialize , Serialize } , use crate :: domain :: fps :: OutputFps , use crate :: domain :: preset :: ShaderPreset 
 - **Types & Enums**:
   ```rust
   pub enum CrfChoice
@@ -126,6 +126,29 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn parse_ffmpeg_time (raw : & str) -> Option < f64 >
   ```
 
+### `src/domain/fps.rs` (Role: domain, Lines: 177)
+- **Responsibility**: Core domain logic in src/domain/fps.rs
+- **Imports**: use serde :: { Deserialize , Serialize } 
+- **Types & Enums**:
+  ```rust
+  pub enum OutputFps
+  pub struct FrameMapping
+  ```
+- **Public Functions & Signatures**:
+  ```rust
+  fn index (self) -> usize
+  fn from_index (idx : usize) -> Self
+  fn target_fps (self) -> Option < f64 >
+  fn label (self) -> & 'static str
+  fn requires_rife (self) -> bool
+  fn needs_interpolation (self , source_fps : f64) -> bool
+  fn effective_fps (self , source_fps : f64) -> f64
+  fn output_frame_count (self , source_frames : u64 , source_fps : f64) -> u64
+  fn direct_source_index (self , cut_after_left : bool) -> Option < usize >
+  fn map_frame_position (src_pos : f64 , src_len : usize) -> FrameMapping
+  fn scene_diff (prev_gray : & [u8] , curr_gray : & [u8]) -> f64
+  ```
+
 ### `src/domain/preset.rs` (Role: domain, Lines: 160)
 - **Responsibility**: Core domain logic in src/domain/preset.rs
 - **Imports**: use serde :: { Deserialize , Serialize } 
@@ -143,7 +166,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn unique_shader_files () -> Vec < & 'static str >
   ```
 
-### `src/domain/probe.rs` (Role: domain, Lines: 144)
+### `src/domain/probe.rs` (Role: domain, Lines: 169)
 - **Responsibility**: Core domain logic in src/domain/probe.rs
 - **Imports**: use std :: path :: PathBuf , use serde :: { Deserialize , Serialize } , use crate :: domain :: preset :: ShaderPreset 
 - **Types & Enums**:
@@ -158,15 +181,17 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   ```rust
   fn label (self) -> & 'static str
   fn ready_for_baking (& self) -> bool
+  fn rife_ready (& self) -> bool
+  fn ready_for_fps (& self , fps : crate :: domain :: fps :: OutputFps) -> bool
   fn missing_shaders_for (& self , preset : ShaderPreset) -> Vec < & 'static str >
   fn preset_available (& self , preset : ShaderPreset) -> bool
   fn summary_text (& self) -> String
   fn platform_install_hint (tool : & str) -> String
   ```
 
-### `src/domain/queue.rs` (Role: domain, Lines: 227)
+### `src/domain/queue.rs` (Role: domain, Lines: 230)
 - **Responsibility**: Core domain logic in src/domain/queue.rs
-- **Imports**: use std :: path :: PathBuf , use serde :: { Deserialize , Serialize } , use crate :: domain :: config :: { CrfChoice , ResolutionTarget } , use crate :: domain :: preset :: ShaderPreset 
+- **Imports**: use std :: path :: PathBuf , use serde :: { Deserialize , Serialize } , use crate :: domain :: config :: { CrfChoice , ResolutionTarget } , use crate :: domain :: fps :: OutputFps , use crate :: domain :: preset :: ShaderPreset 
 - **Types & Enums**:
   ```rust
   pub enum JobState
@@ -186,7 +211,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn file_name (& self) -> String
   ```
 
-### `src/domain.rs` (Role: domain, Lines: 6)
+### `src/domain.rs` (Role: domain, Lines: 7)
 - **Responsibility**: Core domain logic in src/domain.rs
 
 ### `src/error.rs` (Role: general, Lines: 47)
@@ -207,7 +232,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   async fn cleanup_part_file (path : & Path)
   ```
 
-### `src/infra/ffprobe.rs` (Role: infra, Lines: 271)
+### `src/infra/ffprobe.rs` (Role: infra, Lines: 289)
 - **Responsibility**: Core infra logic in src/infra/ffprobe.rs
 - **Imports**: use std :: path :: Path , use super :: tools :: async_command , use serde_json :: Value , use crate :: error :: AppError 
 - **Types & Enums**:
@@ -218,7 +243,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   ```rust
   fn frame_timestamp (& self , target : f64) -> f64
   async fn probe_media (path : & Path) -> Result < MediaInfo , AppError >
-  async fn verify_encoded_output (source : & MediaInfo , output_path : & Path , dims : (u32 , u32) ,) -> Result < MediaInfo , AppError >
+  async fn verify_encoded_output (source : & MediaInfo , output_path : & Path , dims : (u32 , u32) , expected_fps : Option < f64 > ,) -> Result < MediaInfo , AppError >
   ```
 
 ### `src/infra/preview.rs` (Role: infra, Lines: 206)
@@ -240,7 +265,22 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn launch_mpv (input : & Path , timestamp_secs : f64 , shader_paths : & [PathBuf] ,) -> Result < () , AppError >
   ```
 
-### `src/infra/probe.rs` (Role: infra, Lines: 355)
+### `src/infra/probe/rife.rs` (Role: infra, Lines: 239)
+- **Responsibility**: Core infra logic in src/infra/probe/rife.rs
+- **Imports**: use std :: path :: { Path , PathBuf } , use crate :: domain :: probe :: { CheckStatus , ProbeCheck , ProbeReport } , use crate :: infra :: tools :: async_command_path 
+- **Types & Enums**:
+  ```rust
+  pub struct RifeModel
+  ```
+- **Public Functions & Signatures**:
+  ```rust
+  fn find_rife_binary () -> Option < PathBuf >
+  fn discover_rife_model (binary : & Path) -> Option < RifeModel >
+  fn is_v4_model (name : & str) -> bool
+  async fn probe_rife (report : & mut ProbeReport)
+  ```
+
+### `src/infra/probe.rs` (Role: infra, Lines: 358)
 - **Responsibility**: Core infra logic in src/infra/probe.rs
 - **Imports**: use std :: path :: { Path , PathBuf } , use super :: tools :: { async_command , shader_command } , use crate :: domain :: preset :: ShaderPreset , use crate :: domain :: probe :: { CheckStatus , EncoderProbe , ProbeCheck , ProbeReport , ShaderAvailability , } , use crate :: infra :: shaders :: discover_shader_dir 
 - **Public Functions & Signatures**:
@@ -269,13 +309,14 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn save_queue (items : & [QueueItem]) -> Result < () , AppError >
   ```
 
-### `src/infra/tools.rs` (Role: infra, Lines: 39)
+### `src/infra/tools.rs` (Role: infra, Lines: 53)
 - **Responsibility**: Core infra logic in src/infra/tools.rs
 - **Imports**: use std :: process :: Command 
 - **Public Functions & Signatures**:
   ```rust
   fn command (tool : & str) -> Command
   fn async_command (tool : & str) -> tokio :: process :: Command
+  fn async_command_path (path : & std :: path :: Path) -> tokio :: process :: Command
   fn shader_command () -> tokio :: process :: Command
   ```
 
@@ -286,9 +327,9 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 - **Responsibility**: Core general logic in src/main.rs
 - **Imports**: use std :: sync :: { Arc , Mutex } , use app :: { AppState , bind_and_start , cli } , use error :: AppError , use infra :: probe :: run_preflight 
 
-### `src/service/batch_runner.rs` (Role: general, Lines: 152)
+### `src/service/batch_runner.rs` (Role: general, Lines: 173)
 - **Responsibility**: Core general logic in src/service/batch_runner.rs
-- **Imports**: use std :: path :: Path , use tokio :: sync :: { mpsc , watch } , use crate :: domain :: config :: { EncodeConfig , EncodeRequest } , use crate :: domain :: queue :: { JobProgress , JobState , QueueItem } , use crate :: error :: AppError , use crate :: infra :: ffmpeg :: run_ffmpeg_with_progress , use crate :: infra :: ffprobe :: { probe_media , verify_encoded_output } , use crate :: infra :: shaders :: { build_shader_bundle , shader_cache_dir } 
+- **Imports**: use std :: path :: Path , use tokio :: sync :: { mpsc , watch } , use crate :: domain :: config :: { EncodeConfig , EncodeRequest } , use crate :: domain :: queue :: { JobProgress , JobState , QueueItem } , use crate :: error :: AppError , use crate :: infra :: ffmpeg :: run_ffmpeg_with_progress , use crate :: infra :: ffprobe :: { probe_media , verify_encoded_output } , use crate :: infra :: shaders :: { build_shader_bundle , shader_cache_dir } , use crate :: service :: interpolate :: { InterpolateRequest , run_rife_encode } 
 - **Types & Enums**:
   ```rust
   pub struct JobOutcome
@@ -297,6 +338,18 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 - **Public Functions & Signatures**:
   ```rust
   async fn process_queue_item (job : BatchJob < '_ > , progress_tx : mpsc :: Sender < (u64 , JobProgress) > , mut cancel_rx : watch :: Receiver < bool > ,) -> JobOutcome
+  ```
+
+### `src/service/interpolate.rs` (Role: general, Lines: 362)
+- **Responsibility**: Core general logic in src/service/interpolate.rs
+- **Imports**: use std :: path :: Path , use tokio :: io :: { AsyncReadExt , AsyncWriteExt } , use tokio :: process :: { Child , ChildStdin , ChildStdout } , use tokio :: sync :: { mpsc , watch } , use crate :: domain :: config :: EncodeConfig , use crate :: domain :: fps :: { SCENE_CUT_THRESHOLD , map_frame_position , scene_diff } , use crate :: domain :: queue :: JobProgress , use crate :: error :: AppError , use crate :: infra :: ffmpeg :: stderr_tail , use crate :: infra :: ffprobe :: MediaInfo , use crate :: service :: rife_run :: { RifeRunner , downsample_luma , frame_png_path , spawn_decoder , spawn_encoder , stream_enc_progress , write_rgb_png , } 
+- **Types & Enums**:
+  ```rust
+  pub struct InterpolateRequest
+  ```
+- **Public Functions & Signatures**:
+  ```rust
+  async fn run_rife_encode (req : & InterpolateRequest < '_ > , progress_tx : mpsc :: Sender < JobProgress > , cancel_rx : watch :: Receiver < bool > ,) -> Result < () , AppError >
   ```
 
 ### `src/service/preview_coord.rs` (Role: general, Lines: 105)
@@ -316,9 +369,28 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   async fn render_pair (& self , req : PairRequest , generation : u64) -> Option < PreviewPair >
   ```
 
-### `src/service/sample_verify.rs` (Role: general, Lines: 90)
+### `src/service/rife_run.rs` (Role: general, Lines: 267)
+- **Responsibility**: Core general logic in src/service/rife_run.rs
+- **Imports**: use std :: fs :: File , use std :: io :: BufWriter , use std :: path :: Path , use std :: process :: Stdio , use tokio :: io :: { AsyncBufReadExt , AsyncRead , BufReader } , use tokio :: process :: Child , use tokio :: sync :: { mpsc , watch } , use crate :: domain :: config :: { ENCODER_CODEC , ENCODER_PIX_FMT , ENCODER_PRESET } , use crate :: domain :: queue :: JobProgress , use crate :: error :: AppError , use crate :: infra :: ffmpeg :: { apply_progress_line , stderr_tail } , use crate :: infra :: probe :: rife :: { discover_rife_model , find_rife_binary } , use crate :: infra :: tools :: { async_command , async_command_path , shader_command } , use crate :: service :: interpolate :: InterpolateRequest 
+- **Types & Enums**:
+  ```rust
+  pub struct RifeRunner
+  ```
+- **Public Functions & Signatures**:
+  ```rust
+  fn discover () -> Result < Self , AppError >
+  async fn interpolate_dir (& self , in_dir : & Path , out_dir : & Path , target_frames : u64 , mut cancel_rx : watch :: Receiver < bool > ,) -> Result < () , AppError >
+  fn downsample_luma (rgb : & [u8] , width : usize , height : usize) -> Vec < u8 >
+  fn write_rgb_png (path : & Path , width : u32 , height : u32 , rgb : & [u8]) -> Result < () , AppError >
+  fn frame_png_path (dir : & Path , zero_based_idx : usize) -> std :: path :: PathBuf
+  fn spawn_decoder (req : & InterpolateRequest < '_ >) -> Result < Child , AppError >
+  fn spawn_encoder (req : & InterpolateRequest < '_ > , target_fps : f64) -> Result < Child , AppError >
+  async fn stream_enc_progress (stdout : impl AsyncRead + Unpin , total_frames : u64 , tx : mpsc :: Sender < JobProgress > ,) -> std :: io :: Result < () >
+  ```
+
+### `src/service/sample_verify.rs` (Role: general, Lines: 113)
 - **Responsibility**: Core general logic in src/service/sample_verify.rs
-- **Imports**: use std :: path :: Path , use std :: time :: Instant , use tokio :: sync :: { mpsc , watch } , use crate :: domain :: config :: { EncodeConfig , EncodeRequest } , use crate :: domain :: queue :: { JobProgress , SampleEstimate , SampleMeasurement } , use crate :: error :: AppError , use crate :: infra :: ffmpeg :: { cleanup_part_file , run_ffmpeg_with_progress } , use crate :: infra :: ffprobe :: { MediaInfo , probe_media } , use crate :: infra :: shaders :: { build_shader_bundle , shader_cache_dir } 
+- **Imports**: use std :: path :: Path , use std :: time :: Instant , use tokio :: sync :: { mpsc , watch } , use crate :: domain :: config :: { EncodeConfig , EncodeRequest } , use crate :: domain :: queue :: { JobProgress , SampleEstimate , SampleMeasurement } , use crate :: error :: AppError , use crate :: infra :: ffmpeg :: { cleanup_part_file , run_ffmpeg_with_progress } , use crate :: infra :: ffprobe :: { MediaInfo , probe_media } , use crate :: infra :: shaders :: { build_shader_bundle , shader_cache_dir } , use crate :: service :: interpolate :: { InterpolateRequest , run_rife_encode } 
 - **Types & Enums**:
   ```rust
   pub struct SampleRequest
@@ -329,7 +401,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn sample_path () -> std :: path :: PathBuf
   ```
 
-### `src/service.rs` (Role: general, Lines: 3)
+### `src/service.rs` (Role: general, Lines: 5)
 - **Responsibility**: Core general logic in src/service.rs
 
 ## 4. Execution Lifecycle Trace

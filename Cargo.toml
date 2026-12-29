@@ -1,6 +1,6 @@
 [package]
 name = "urushi"
-version = "0.2.0"
+version = "0.3.0-beta.1"
 edition = "2024"
 description = "Minimal desktop GUI for baking Anime4K HQ shaders into video files via ffmpeg + libplacebo"
 license = "MIT"
@@ -8,6 +8,7 @@ repository = "https://github.com/Praveensenpai/urushi"
 
 [dependencies]
 dirs = "7.0"
+png = "0.18"
 rfd = "0.18"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"

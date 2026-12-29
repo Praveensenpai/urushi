@@ -120,6 +120,7 @@ By default, Urushi saves `Episode 01.urushi.mkv` next to `Episode 01.mkv`. Your 
 | Check small details | Click **200%** or **400%**, then drag the picture to pan. Double-click to recenter, or click **Fit** for the whole frame. |
 | Pick the output size | Choose **Source** to keep the original dimensions, or pick **1080p**, **1440p**, or **2160p**. |
 | Balance quality and file size | **CRF 14** keeps more detail with a larger file. **CRF 16** makes a smaller file. Run **Verify 5s** again to compare estimates. |
+| Smooth out frame rate | Choose **Output FPS**: **Source** keeps the original frame rate; **48 fps** or **60 fps** uses optional `rife-ncnn-vulkan` (`rife-v4*` models) with scene-cut protection to avoid ghosting across hard cuts. |
 
 <details>
 <summary>See more screenshots</summary>
@@ -164,7 +165,13 @@ If that check fails, choose another **Output Folder** and click **Retry**. Only 
 PATH="$(brew --prefix ffmpeg-full)/bin:$PATH" "$HOME/.local/bin/urushi"
 ```
 
-After installing a missing tool or updating your graphics driver, click **Re-run Probe**. Warnings for **mpv** or optional hardware encoders (`hevc_vaapi`, `hevc_videotoolbox`, `hevc_nvenc`) are safe to ignore and will not stop you from saving videos.
+After installing a missing tool or updating your graphics driver, click **Re-run Probe**. Warnings for **mpv**, **rife** (only needed for 48/60 fps), or optional hardware encoders (`hevc_vaapi`, `hevc_videotoolbox`, `hevc_nvenc`) are safe to ignore when saving at **Source** frame rate.
+
+To enable **48 fps** or **60 fps**, install `rife-ncnn-vulkan` with a `rife-v4*` model folder (containing `flownet.param` and `flownet.bin`):
+
+- On **Arch Linux**: install `rife-ncnn-vulkan-bin` (AUR) or extract a release bundle with `rife-v4*` models into `~/.local/share/rife-ncnn-vulkan` and link the binary into `~/.local/bin/rife-ncnn-vulkan`.
+- On **Windows**: place `rife-ncnn-vulkan.exe` and its `rife-v4*` model folder beside `Urushi.exe` (or on `PATH`).
+- On **macOS**: place `rife-ncnn-vulkan` and its `rife-v4*` model folder in `/opt/homebrew/bin` or `~/.local/share/rife-ncnn-vulkan`.
 
 </details>
 
@@ -175,11 +182,11 @@ After installing a missing tool or updating your graphics driver, click **Re-run
 
 Urushi encodes 10-bit HEVC video in an MKV file using `libx265` with the `slow` preset. Audio tracks, subtitles, and attachments are copied without re-encoding.
 
-Open a video, test five seconds at the one-minute mark, or print startup checks as JSON:
+Open a video, test five seconds at the one-minute mark (optionally at 48 or 60 fps), or print startup checks as JSON:
 
 ```bash
 urushi --file episode.mkv
-urushi --file episode.mkv --timestamp 60 --mode 1 --verify-sample 5
+urushi --file episode.mkv --timestamp 60 --mode 1 --fps source --verify-sample 5
 urushi --probe-json
 ```
 

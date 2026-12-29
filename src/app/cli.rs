@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use crate::domain::fps::OutputFps;
 use crate::domain::preset::ShaderPreset;
 use crate::error::AppError;
 
@@ -9,6 +10,7 @@ pub struct LaunchOptions {
     pub probe_json: bool,
     pub file: Option<PathBuf>,
     pub preset: Option<ShaderPreset>,
+    pub output_fps: Option<OutputFps>,
     pub timestamp_secs: Option<f64>,
     pub view: Option<i32>,
     pub split_ratio: Option<f32>,
@@ -36,6 +38,7 @@ fn apply_flag(
         "--probe-json" => opts.probe_json = true,
         "--file" => opts.file = Some(PathBuf::from(next_value(iter, "--file")?)),
         "--mode" => opts.preset = Some(parse_mode(&next_value(iter, "--mode")?)?),
+        "--fps" => opts.output_fps = Some(parse_fps(&next_value(iter, "--fps")?)?),
         "--timestamp" => {
             let secs: f64 = parse_num(&next_value(iter, "--timestamp")?, "--timestamp")?;
             if !secs.is_finite() {
@@ -62,7 +65,7 @@ fn apply_flag(
         }
         "--help" | "-h" => {
             println!(
-                "urushi [--probe-json] [--file PATH] [--mode 1..6] [--timestamp SECS] [--view compare|batch|preflight] [--compare split|side-by-side|left|right] [--zoom fit|200|400] [--split 0..1] [--verify-sample SECS] [--inspector auto|open|hidden]"
+                "urushi [--probe-json] [--file PATH] [--mode 1..6] [--fps source|48|60] [--timestamp SECS] [--view compare|batch|preflight] [--compare split|side-by-side|left|right] [--zoom fit|200|400] [--split 0..1] [--verify-sample SECS] [--inspector auto|open|hidden]"
             );
             std::process::exit(0);
         }
@@ -78,6 +81,17 @@ fn parse_mode(val: &str) -> Result<ShaderPreset, AppError> {
     let num: u8 = parse_num(val, "--mode")?;
     ShaderPreset::from_mode_number(num)
         .ok_or_else(|| AppError::InvalidArg("--mode must be 1..=6".to_string()))
+}
+
+fn parse_fps(val: &str) -> Result<OutputFps, AppError> {
+    match val {
+        "source" | "Source" => Ok(OutputFps::Source),
+        "48" => Ok(OutputFps::Fps48),
+        "60" => Ok(OutputFps::Fps60),
+        _ => Err(AppError::InvalidArg(format!(
+            "invalid --fps: {val} (expected source, 48, or 60)"
+        ))),
+    }
 }
 
 fn parse_view(val: &str) -> Result<i32, AppError> {
@@ -130,6 +144,7 @@ fn next_value(iter: &mut impl Iterator<Item = String>, flag: &str) -> Result<Str
 #[cfg(test)]
 mod tests {
     use super::parse_args;
+    use crate::domain::fps::OutputFps;
     use crate::domain::preset::ShaderPreset;
 
     #[test]
@@ -149,6 +164,8 @@ mod tests {
                 "ep01.mkv",
                 "--mode",
                 "6",
+                "--fps",
+                "60",
                 "--timestamp",
                 "12.5",
                 "--split",
@@ -163,6 +180,7 @@ mod tests {
         )
         .expect("valid flags");
         assert_eq!(opts.preset, Some(ShaderPreset::Mode6CA));
+        assert_eq!(opts.output_fps, Some(OutputFps::Fps60));
         assert_eq!(opts.timestamp_secs, Some(12.5));
         assert_eq!(opts.split_ratio, Some(0.35));
         assert_eq!(opts.compare_mode, Some(1));

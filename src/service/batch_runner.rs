@@ -8,6 +8,7 @@ use crate::error::AppError;
 use crate::infra::ffmpeg::run_ffmpeg_with_progress;
 use crate::infra::ffprobe::{probe_media, verify_encoded_output};
 use crate::infra::shaders::{build_shader_bundle, shader_cache_dir};
+use crate::service::interpolate::{InterpolateRequest, run_rife_encode};
 
 /// Outcome of processing a single batch item.
 pub struct JobOutcome {
@@ -74,8 +75,12 @@ async fn run_atomic_encode(
     } = job;
     let media = probe_media(&item.input_path).await?;
     let dims = item.resolution.dimensions(media.width, media.height);
+    let expected_fps = item
+        .output_fps
+        .needs_interpolation(media.fps)
+        .then(|| item.output_fps.effective_fps(media.fps));
     if config.skip_if_done && item.output_path.try_exists()? {
-        let existing = verify_encoded_output(&media, &item.output_path, dims).await
+        let existing = verify_encoded_output(&media, &item.output_path, dims, expected_fps).await
             .map_err(|_| AppError::InvalidOutput(
                 "Existing file failed checks. Choose another output folder or move the file and retry.".into()
             ))?;
@@ -94,23 +99,17 @@ async fn run_atomic_encode(
         preset: item.preset,
         crf: item.crf,
         resolution: item.resolution,
+        output_fps: item.output_fps,
         ..config.clone()
     };
-    let args = item_cfg.build_encode_args(&EncodeRequest {
-        input: &item.input_path,
-        output: part.path(),
-        filter_graph: &filter,
-        sample_window: None,
-    });
-
     encode(
         item,
-        &args,
-        media.estimated_frames,
+        &media,
+        (&item_cfg, part.path(), &filter),
         (progress_tx, cancel_rx),
     )
     .await?;
-    let output = verify_encoded_output(&media, part.path(), dims).await?;
+    let output = verify_encoded_output(&media, part.path(), dims, expected_fps).await?;
     if config.skip_if_done {
         part.persist_noclobber(&item.output_path)
     } else {
@@ -135,18 +134,40 @@ async fn create_partial(output: &Path) -> Result<tempfile::NamedTempFile, AppErr
 
 async fn encode(
     item: &QueueItem,
-    args: &[String],
-    frames: u64,
+    media: &crate::infra::ffprobe::MediaInfo,
+    target: (&EncodeConfig, &Path, &str),
     channels: (mpsc::Sender<(u64, JobProgress)>, watch::Receiver<bool>),
 ) -> Result<(), AppError> {
+    let (item_cfg, part_path, filter) = target;
     let (progress_tx, cancel_rx) = channels;
     let (tx, mut rx) = mpsc::channel(16);
-    let run = run_ffmpeg_with_progress(args, frames, tx, cancel_rx);
     let forward = async {
         while let Some(prog) = rx.recv().await {
             let _ = progress_tx.try_send((item.id, prog));
         }
     };
-    let (result, ()) = tokio::join!(run, forward);
-    result
+    if item_cfg.output_fps.needs_interpolation(media.fps) {
+        let req = InterpolateRequest {
+            input: &item.input_path,
+            output: part_path,
+            media,
+            config: item_cfg,
+            filter_graph: filter,
+            sample_window: None,
+        };
+        let (res, ()) = tokio::join!(run_rife_encode(&req, tx, cancel_rx), forward);
+        res
+    } else {
+        let args = item_cfg.build_encode_args(&EncodeRequest {
+            input: &item.input_path,
+            output: part_path,
+            filter_graph: filter,
+            sample_window: None,
+        });
+        let (res, ()) = tokio::join!(
+            run_ffmpeg_with_progress(&args, media.estimated_frames, tx, cancel_rx),
+            forward
+        );
+        res
+    }
 }

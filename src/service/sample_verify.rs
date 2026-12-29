@@ -9,6 +9,7 @@ use crate::error::AppError;
 use crate::infra::ffmpeg::{cleanup_part_file, run_ffmpeg_with_progress};
 use crate::infra::ffprobe::{MediaInfo, probe_media};
 use crate::infra::shaders::{build_shader_bundle, shader_cache_dir};
+use crate::service::interpolate::{InterpolateRequest, run_rife_encode};
 
 /// Parameters for running a bounded live sample encode at the current timestamp.
 pub struct SampleRequest<'a> {
@@ -39,19 +40,11 @@ pub async fn run_sample_verify(
         tokio::fs::create_dir_all(parent).await?;
     }
     let part_path = EncodeConfig::part_path(&sample_path);
-    let args = req.config.build_encode_args(&EncodeRequest {
-        input: req.input,
-        output: &part_path,
-        filter_graph: &filter,
-        sample_window: Some((req.start_secs, req.duration_secs)),
-    });
-
-    let available = (req.media.duration_secs - req.start_secs).max(0.0);
-    let length = f64::from(req.duration_secs).min(available);
-    let total_frames = (length * req.media.fps).round() as u64;
+    let effective_fps = req.config.output_fps.effective_fps(req.media.fps);
     let started = Instant::now();
-    let run = run_ffmpeg_with_progress(&args, total_frames, progress_tx, cancel_rx.clone()).await;
-    if let Err(err) = run {
+    if let Err(err) =
+        execute_sample_encode(&req, (&part_path, &filter), progress_tx, cancel_rx.clone()).await
+    {
         cleanup_part_file(&part_path).await;
         return Err(err);
     }
@@ -76,9 +69,39 @@ pub async fn run_sample_verify(
         actual_duration_secs: media.duration_secs,
         wall_secs,
         output_bytes: meta.len(),
-        source_fps: req.media.fps,
+        source_fps: effective_fps,
         sample_path,
     }))
+}
+
+async fn execute_sample_encode(
+    req: &SampleRequest<'_>,
+    paths: (&Path, &str),
+    progress_tx: mpsc::Sender<JobProgress>,
+    cancel_rx: watch::Receiver<bool>,
+) -> Result<(), AppError> {
+    let (part_path, filter) = paths;
+    if req.config.output_fps.needs_interpolation(req.media.fps) {
+        let interp = InterpolateRequest {
+            input: req.input,
+            output: part_path,
+            media: req.media,
+            config: req.config,
+            filter_graph: filter,
+            sample_window: Some((req.start_secs, req.duration_secs)),
+        };
+        return run_rife_encode(&interp, progress_tx, cancel_rx).await;
+    }
+    let args = req.config.build_encode_args(&EncodeRequest {
+        input: req.input,
+        output: part_path,
+        filter_graph: filter,
+        sample_window: Some((req.start_secs, req.duration_secs)),
+    });
+    let available = (req.media.duration_secs - req.start_secs).max(0.0);
+    let length = f64::from(req.duration_secs).min(available);
+    let total_frames = (length * req.media.fps).round() as u64;
+    run_ffmpeg_with_progress(&args, total_frames, progress_tx, cancel_rx).await
 }
 
 pub fn sample_path() -> std::path::PathBuf {

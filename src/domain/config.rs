@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::domain::fps::OutputFps;
 use crate::domain::preset::ShaderPreset;
 
 /// Locked encoding constants: always libx265, slow preset, 10-bit 4:2:0.
@@ -105,6 +106,8 @@ pub struct EncodeConfig {
     pub preset: ShaderPreset,
     pub crf: CrfChoice,
     pub resolution: ResolutionTarget,
+    #[serde(default)]
+    pub output_fps: OutputFps,
     pub output_template: String,
     pub output_dir: Option<PathBuf>,
     pub skip_if_done: bool,
@@ -117,6 +120,7 @@ impl Default for EncodeConfig {
             preset: ShaderPreset::default(),
             crf: CrfChoice::default(),
             resolution: ResolutionTarget::default(),
+            output_fps: OutputFps::default(),
             output_template: DEFAULT_OUTPUT_TEMPLATE.to_string(),
             output_dir: None,
             skip_if_done: true,

@@ -8,6 +8,7 @@ use tokio::sync::watch;
 use crate::MainWindow;
 use crate::domain::compare::{SlotSource, clamp_split};
 use crate::domain::config::{CrfChoice, EncodeConfig, ResolutionTarget};
+use crate::domain::fps::OutputFps;
 use crate::domain::preset::ShaderPreset;
 use crate::domain::probe::ProbeReport;
 use crate::domain::queue::{QueueItem, SampleEstimate};
@@ -109,6 +110,9 @@ fn apply_launch_options(ui: &MainWindow, state: &SharedState, opts: &cli::Launch
     let Ok(mut st) = state.lock() else { return };
     if let Some(preset) = opts.preset {
         st.config.preset = preset;
+    }
+    if let Some(fps) = opts.output_fps {
+        st.config.output_fps = fps;
     }
     if let Some(ts) = opts.timestamp_secs {
         st.timestamp_secs = ts;
@@ -270,6 +274,25 @@ fn bind_encode_and_probe_callbacks(ui: &MainWindow, state: &SharedState) {
         refresh_inspector_on_ui(&weak, &st);
         trigger_preview(weak.clone(), Arc::clone(&st));
     });
+    let weak = ui.as_weak();
+    let st = Arc::clone(state);
+    ui.on_output_fps_selected(move |idx| {
+        if let Ok(mut guard) = st.lock() {
+            let fps = OutputFps::from_index(idx.max(0) as usize);
+            if guard.config.output_fps == fps {
+                return;
+            }
+            guard.invalidate_sample();
+            guard.config.output_fps = fps;
+            let _ = save_config(&guard.config);
+        }
+        refresh_inspector_on_ui(&weak, &st);
+        refresh_batch_on_ui(&weak, &st);
+    });
+    bind_action_callbacks(ui, state);
+}
+
+fn bind_action_callbacks(ui: &MainWindow, state: &SharedState) {
     let weak = ui.as_weak();
     let st = Arc::clone(state);
     ui.on_right_source_toggled(move |use_sample| {

@@ -147,18 +147,24 @@ fn video_duration(video: &Value, json: &Value) -> f64 {
         .unwrap_or(0.0)
 }
 
-/// Verifies an encoded `.part.mkv` matches source duration and stream counts.
+/// Verifies an encoded `.part.mkv` matches source duration, stream counts, and optional target fps.
 pub async fn verify_encoded_output(
     source: &MediaInfo,
     output_path: &Path,
     dims: (u32, u32),
+    expected_fps: Option<f64>,
 ) -> Result<MediaInfo, AppError> {
     let out = probe_media(output_path).await?;
-    validate_output(source, &out, dims)?;
+    validate_output(source, &out, dims, expected_fps)?;
     Ok(out)
 }
 
-fn validate_output(source: &MediaInfo, out: &MediaInfo, dims: (u32, u32)) -> Result<(), AppError> {
+fn validate_output(
+    source: &MediaInfo,
+    out: &MediaInfo,
+    dims: (u32, u32),
+    expected_fps: Option<f64>,
+) -> Result<(), AppError> {
     if (out.width, out.height) != dims
         || out.codec != "hevc"
         || out.pixel_format != crate::domain::config::ENCODER_PIX_FMT
@@ -166,6 +172,14 @@ fn validate_output(source: &MediaInfo, out: &MediaInfo, dims: (u32, u32)) -> Res
         return Err(AppError::Verify(
             "expected 10-bit HEVC at the selected resolution".into(),
         ));
+    }
+    if let Some(target_fps) = expected_fps
+        && (out.fps - target_fps).abs() > 0.25
+    {
+        return Err(AppError::Verify(format!(
+            "frame rate mismatch: expected {:.2} fps vs output {:.2} fps",
+            target_fps, out.fps
+        )));
     }
     if out.attachments != source.attachments {
         return Err(AppError::Verify("attachment count mismatch".into()));
@@ -219,16 +233,20 @@ mod tests {
         .expect("input metadata");
         let mut out = source.clone();
         let dims = (640, 360);
-        assert!(super::validate_output(&source, &out, dims).is_err());
+        assert!(super::validate_output(&source, &out, dims, None).is_err());
         out.codec = "hevc".into();
         out.pixel_format = "yuv420p10le".into();
-        assert!(super::validate_output(&source, &out, dims).is_ok());
-        assert!(super::validate_output(&source, &out, (1920, 1080)).is_err());
+        assert!(super::validate_output(&source, &out, dims, None).is_ok());
+        assert!(super::validate_output(&source, &out, (1920, 1080), None).is_err());
+        assert!(super::validate_output(&source, &out, dims, Some(60.0)).is_err());
+        out.fps = 60.0;
+        assert!(super::validate_output(&source, &out, dims, Some(60.0)).is_ok());
+        out.fps = source.fps;
         out.duration_secs = 24.0;
-        assert!(super::validate_output(&source, &out, dims).is_err());
+        assert!(super::validate_output(&source, &out, dims, None).is_err());
         out.duration_secs = source.duration_secs;
         out.attachments = 0;
-        assert!(super::validate_output(&source, &out, dims).is_err());
+        assert!(super::validate_output(&source, &out, dims, None).is_err());
     }
 
     #[test]

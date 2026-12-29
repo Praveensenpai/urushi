@@ -19,6 +19,7 @@ pub fn start(weak: Weak<MainWindow>, state: SharedState, seconds: u32) {
         || guard.sample_cancel.is_some()
         || !guard.probe.ready_for_baking()
         || !guard.probe.preset_available(guard.config.preset)
+        || !guard.probe.ready_for_fps(guard.config.output_fps)
     {
         return;
     }

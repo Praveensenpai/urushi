@@ -2,6 +2,8 @@ use std::path::{Path, PathBuf};
 
 use super::tools::{async_command, shader_command};
 
+pub mod rife;
+
 use crate::domain::preset::ShaderPreset;
 use crate::domain::probe::{
     CheckStatus, EncoderProbe, ProbeCheck, ProbeReport, ShaderAvailability,
@@ -29,6 +31,7 @@ pub async fn run_preflight(shader_override: Option<&Path>) -> ProbeReport {
     }
 
     probe_shaders(&mut report, shader_override);
+    rife::probe_rife(&mut report).await;
     report
 }
 

@@ -59,6 +59,9 @@ export component MainWindow inherits Window {
     in property <[ShaderItem]> shader-stack;
     in property <int> resolution-index: 0;
     in property <int> crf-index: 0;
+    in property <int> output-fps-index: 0;
+    in property <bool> output-fps-ready: true;
+    in property <string> rife-hint: "";
     in property <bool> has-sample: false;
     in property <bool> right-is-sample: false;
     in property <string> sample-summary: "Run Verify 5s to measure real FPS & size.";
@@ -94,6 +97,7 @@ export component MainWindow inherits Window {
     callback preset-selected(int);
     callback resolution-selected(int);
     callback crf-selected(int);
+    callback output-fps-selected(int);
     callback right-source-toggled(bool);
     callback add-to-batch();
     callback batch-add-files();
@@ -331,7 +335,7 @@ export component MainWindow inherits Window {
                                 icon: root.sample-running ? Icons.stop : Icons.verify;
                                 primary: !root.sample-running;
                                 y: (parent.height - self.height) / 2;
-                                disabled: !root.sample-running && (!root.has-frame || !root.preflight-ok || root.batch-running || root.probing);
+                                disabled: !root.sample-running && (!root.has-frame || !root.preflight-ok || !root.output-fps-ready || root.batch-running || root.probing);
                                 clicked => { if root.sample-running { root.cancel-sample(); } else { root.verify-sample(5); } }
                             }
                         }
@@ -345,6 +349,8 @@ export component MainWindow inherits Window {
                     shader-stack: root.shader-stack;
                     resolution-index: root.resolution-index;
                     crf-index: root.crf-index;
+                    output-fps-index: root.output-fps-index;
+                    rife-hint: root.rife-hint;
                     has-sample: root.has-sample;
                     sample-running: root.sample-running;
                     right-is-sample: root.right-is-sample;
@@ -352,11 +358,12 @@ export component MainWindow inherits Window {
                     orig-size-label: root.orig-size-label;
                     proj-size-label: root.proj-size-label;
                     est-time-label: root.est-time-label;
-                    can-bake: root.has-frame && root.preflight-ok && !root.batch-running;
+                    can-bake: root.has-frame && root.preflight-ok && root.output-fps-ready && !root.batch-running;
                     queued: root.already-queued || root.batch-running;
                     preset-selected(i) => { root.preset-selected(i); }
                     resolution-selected(i) => { root.resolution-selected(i); }
                     crf-selected(i) => { root.crf-selected(i); }
+                    output-fps-selected(i) => { root.output-fps-selected(i); }
                     right-source-toggled(v) => { root.right-source-toggled(v); }
                     add-to-batch => { if root.already-queued || root.batch-running { root.active-view = 1; } else { root.add-to-batch(); } }
                 }

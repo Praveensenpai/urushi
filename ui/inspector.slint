@@ -11,6 +11,8 @@ export component Inspector inherits Rectangle {
     in property <[ShaderItem]> shader-stack;
     in property <int> resolution-index: 0;
     in property <int> crf-index: 0;
+    in property <int> output-fps-index: 0;
+    in property <string> rife-hint: "";
     in property <bool> has-sample: false;
     in property <bool> right-is-sample: false;
     in property <string> sample-summary: "Run Verify 5s to measure real FPS & size.";
@@ -23,6 +25,7 @@ export component Inspector inherits Rectangle {
     callback preset-selected(int);
     callback resolution-selected(int);
     callback crf-selected(int);
+    callback output-fps-selected(int);
     callback right-source-toggled(bool);
     callback add-to-batch();
 
@@ -40,20 +43,20 @@ export component Inspector inherits Rectangle {
         y: 0px;
         width: parent.width;
         height: parent.height;
-        padding: 12px;
-        spacing: 8px;
+        padding: 10px;
+        spacing: 6px;
 
         ScrollView {
             vertical-stretch: 1;
             VerticalLayout {
-                spacing: 8px;
+                spacing: 6px;
 
                 // Preset selector (HQ Modes 1-6 only)
                 VerticalLayout {
-                    spacing: 6px;
+                    spacing: 4px;
                     SectionLabel { label: "ANIME4K HQ"; icon: Icons.film; tint: Theme.blue; }
                     VerticalLayout {
-                        spacing: 5px;
+                        spacing: 4px;
                         HorizontalLayout {
                             spacing: 5px;
                             ToolButton {
@@ -70,7 +73,7 @@ export component Inspector inherits Rectangle {
                             }
                         }
                         HorizontalLayout {
-                            spacing: 5px;
+                            spacing: 4px;
                             ToolButton {
                                 horizontal-stretch: 1;
                                 label: "3 · C HQ";
@@ -85,7 +88,7 @@ export component Inspector inherits Rectangle {
                             }
                         }
                         HorizontalLayout {
-                            spacing: 5px;
+                            spacing: 4px;
                             ToolButton {
                                 horizontal-stretch: 1;
                                 label: "5 · B+B HQ";
@@ -104,7 +107,7 @@ export component Inspector inherits Rectangle {
 
                 // Verified shader stack
                 VerticalLayout {
-                    spacing: 6px;
+                    spacing: 4px;
                     SectionLabel { label: "SHADER STACK"; icon: Icons.layers; tint: Theme.violet; }
                     Rectangle {
                         background: Theme.canvas;
@@ -112,8 +115,8 @@ export component Inspector inherits Rectangle {
                         border-width: 1px;
                         border-color: Theme.border-subtle;
                         VerticalLayout {
-                            padding: 7px;
-                            spacing: 2px;
+                            padding: 5px;
+                            spacing: 1px;
                             for item in root.shader-stack: HorizontalLayout {
                                 spacing: 6px;
                                 Text {
@@ -137,7 +140,7 @@ export component Inspector inherits Rectangle {
 
                 // Right comparison slot toggle
                 VerticalLayout {
-                    spacing: 6px;
+                    spacing: 4px;
                     SectionLabel { label: "COMPARE AGAINST"; icon: Icons.compare; tint: Theme.teal; }
                     HorizontalLayout {
                         spacing: 6px;
@@ -159,34 +162,32 @@ export component Inspector inherits Rectangle {
 
                 // Output encode card
                 VerticalLayout {
-                    spacing: 8px;
-                    SectionLabel { label: "OUTPUT"; icon: Icons.sliders; tint: Theme.pink; }
+                    spacing: 4px;
+                    HorizontalLayout {
+                        SectionLabel {
+                            horizontal-stretch: 1;
+                            label: "OUTPUT";
+                            icon: Icons.sliders;
+                            tint: Theme.pink;
+                        }
+                        Text {
+                            text: "libx265 · slow · 10-bit";
+                            color: Theme.ink-dim;
+                            font-size: Theme.font-label;
+                            vertical-alignment: center;
+                        }
+                    }
                     Rectangle {
                         background: Theme.canvas;
                         border-radius: Theme.radius-card;
                         border-width: 1px;
                         border-color: Theme.border-subtle;
                         VerticalLayout {
-                            padding: 8px;
-                            spacing: 6px;
-
-                            HorizontalLayout {
-                                Text {
-                                    text: "Codec";
-                                    color: Theme.ink-muted;
-                                    font-size: Theme.font-small;
-                                    horizontal-stretch: 1;
-                                }
-                                Text {
-                                    text: "libx265 · slow · 10-bit";
-                                    color: Theme.ink;
-                                    font-size: Theme.font-label;
-                                    font-weight: 500;
-                                }
-                            }
+                            padding: 6px;
+                            spacing: 4px;
 
                             VerticalLayout {
-                                spacing: 4px;
+                                spacing: 2px;
                                 Text {
                                     text: "Resolution";
                                     color: Theme.ink-muted;
@@ -221,31 +222,59 @@ export component Inspector inherits Rectangle {
                                 }
                             }
 
+                            HorizontalLayout {
+                                spacing: 6px;
+                                ToolButton {
+                                    horizontal-stretch: 1;
+                                    label: "CRF 14";
+                                    active: root.crf-index == 0;
+                                    clicked => { root.crf-selected(0); }
+                                }
+                                ToolButton {
+                                    horizontal-stretch: 1;
+                                    label: "CRF 16";
+                                    active: root.crf-index == 1;
+                                    clicked => { root.crf-selected(1); }
+                                }
+                            }
+
                             VerticalLayout {
-                                spacing: 4px;
+                                spacing: 2px;
                                 Text {
-                                    text: "CRF Quality";
+                                    text: "Output FPS";
                                     color: Theme.ink-muted;
                                     font-size: Theme.font-label;
                                 }
                                 HorizontalLayout {
-                                    spacing: 6px;
+                                    spacing: 4px;
                                     ToolButton {
                                         horizontal-stretch: 1;
-                                        label: "CRF 14";
-                                        active: root.crf-index == 0;
-                                        clicked => { root.crf-selected(0); }
+                                        label: "Source";
+                                        active: root.output-fps-index == 0;
+                                        clicked => { root.output-fps-selected(0); }
                                     }
                                     ToolButton {
                                         horizontal-stretch: 1;
-                                        label: "CRF 16";
-                                        active: root.crf-index == 1;
-                                        clicked => { root.crf-selected(1); }
+                                        label: "48 fps";
+                                        active: root.output-fps-index == 1;
+                                        clicked => { root.output-fps-selected(1); }
                                     }
+                                    ToolButton {
+                                        horizontal-stretch: 1;
+                                        label: "60 fps";
+                                        active: root.output-fps-index == 2;
+                                        clicked => { root.output-fps-selected(2); }
+                                    }
+                                }
+                                if root.rife-hint != "": Text {
+                                    text: root.rife-hint;
+                                    color: Theme.pink;
+                                    font-size: Theme.font-label;
+                                    wrap: word-wrap;
                                 }
                             }
 
-                            Text {
+                            if root.rife-hint == "": Text {
                                 text: root.sample-running ? "Verifying sample · Esc to cancel" : root.sample-summary;
                                 color: Theme.ink-dim;
                                 font-size: Theme.font-label;

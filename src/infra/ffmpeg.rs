@@ -83,7 +83,7 @@ async fn stream_progress(
     Ok(())
 }
 
-async fn stderr_tail(mut pipe: impl AsyncRead + Unpin) -> std::io::Result<String> {
+pub(crate) async fn stderr_tail(mut pipe: impl AsyncRead + Unpin) -> std::io::Result<String> {
     const LIMIT: usize = 8192;
     let mut tail = Vec::with_capacity(LIMIT * 2);
     let mut buffer = [0; LIMIT];

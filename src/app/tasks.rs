@@ -216,7 +216,12 @@ fn prepare_batch_ctx(state: &SharedState) -> Option<BatchCtx> {
         .filter(|q| q.state == JobState::Pending)
         .cloned()
         .collect();
-    if items.is_empty() || !super::batch::conflicts(&guard.queue).is_empty() {
+    if items.is_empty()
+        || !super::batch::conflicts(&guard.queue).is_empty()
+        || !items
+            .iter()
+            .all(|q| guard.probe.ready_for_fps(q.output_fps))
+    {
         return None;
     }
     guard.batch_cancel_tx = Some(tx);

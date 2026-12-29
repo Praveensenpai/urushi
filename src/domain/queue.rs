@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 
 use crate::domain::config::{CrfChoice, ResolutionTarget};
+use crate::domain::fps::OutputFps;
 use crate::domain::preset::ShaderPreset;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -148,6 +149,8 @@ pub struct QueueItem {
     pub preset: ShaderPreset,
     pub crf: CrfChoice,
     pub resolution: ResolutionTarget,
+    #[serde(default)]
+    pub output_fps: OutputFps,
     pub state: JobState,
     pub duration_secs: f64,
     pub progress: JobProgress,

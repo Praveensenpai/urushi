@@ -4,6 +4,7 @@ use slint::{Image, ModelRc, SharedPixelBuffer, SharedString, VecModel, Weak};
 
 use crate::app::{AppState, SharedState};
 use crate::domain::format::{format_bytes, format_duration, format_fps, format_timestamp};
+use crate::domain::fps::OutputFps;
 use crate::domain::probe::ProbeReport;
 use crate::domain::queue::{JobState, QueueItem};
 use crate::infra::preview::RgbaFrame;
@@ -38,6 +39,9 @@ struct InspectorSnapshot {
     preset_idx: i32,
     crf_idx: i32,
     res_idx: i32,
+    output_fps_idx: i32,
+    output_fps_ready: bool,
+    rife_hint: SharedString,
     left_label: SharedString,
     right_label: SharedString,
     has_sample: bool,
@@ -124,10 +128,24 @@ fn snapshot_inspector(guard: &AppState) -> InspectorSnapshot {
         Some(m) => SharedString::from(format!("Original · {} {}x{}", m.codec, m.width, m.height)),
         None => SharedString::from(guard.left_slot.label(crf.value())),
     };
+    let output_fps = guard.config.output_fps;
+    let output_fps_ready = guard.probe.ready_for_fps(output_fps);
+    let rife_hint = if output_fps.requires_rife() && !output_fps_ready {
+        if guard.probe.rife_detail.is_empty() {
+            "Install rife-ncnn-vulkan (rife-v4*) for 48/60 fps.".to_string()
+        } else {
+            format!("RIFE unavailable: {}", guard.probe.rife_detail)
+        }
+    } else {
+        String::new()
+    };
     InspectorSnapshot {
         preset_idx: preset.index() as i32,
         crf_idx: crf.index() as i32,
         res_idx: guard.config.resolution.index() as i32,
+        output_fps_idx: output_fps.index() as i32,
+        output_fps_ready,
+        rife_hint: SharedString::from(rife_hint),
         left_label,
         right_label: SharedString::from(guard.right_slot().label(crf.value())),
         has_sample: guard.sample.is_some(),
@@ -148,6 +166,9 @@ pub fn refresh_inspector_on_ui(weak: &Weak<MainWindow>, state: &SharedState) {
         ui.set_preset_index(snap.preset_idx);
         ui.set_crf_index(snap.crf_idx);
         ui.set_resolution_index(snap.res_idx);
+        ui.set_output_fps_index(snap.output_fps_idx);
+        ui.set_output_fps_ready(snap.output_fps_ready);
+        ui.set_rife_hint(snap.rife_hint);
         ui.set_left_label(snap.left_label);
         ui.set_right_label(snap.right_label);
         ui.set_has_sample(snap.has_sample);
@@ -182,11 +203,16 @@ fn to_batch_row(item: &QueueItem, conflict: bool) -> BatchRow {
             format_bytes(item.progress.out_size_bytes)
         ),
     };
+    let fps_suffix = if item.output_fps == OutputFps::Source {
+        String::new()
+    } else {
+        format!(" · {}", item.output_fps.label())
+    };
     BatchRow {
         id: item.id as i32,
         file_name: SharedString::from(item.file_name()),
         summary: SharedString::from(format!(
-            "{} · {} · CRF {}",
+            "{} · {} · CRF {}{fps_suffix}",
             item.preset.short_label(),
             item.resolution.label(),
             item.crf.value()
@@ -219,8 +245,14 @@ pub fn refresh_batch_on_ui(weak: &Weak<MainWindow>, state: &SharedState) {
         .active_file
         .as_ref()
         .is_some_and(|file| super::batch::already_queued(&guard, file));
+    let pending_needs_rife = guard
+        .queue
+        .iter()
+        .filter(|q| q.state == JobState::Pending)
+        .any(|q| !guard.probe.ready_for_fps(q.output_fps));
     let can_start = pending > 0
         && conflicts.is_empty()
+        && !pending_needs_rife
         && guard.sample_cancel.is_none()
         && guard.probe.ready_for_baking()
         && guard.probe.shader_dir.is_some();
@@ -235,7 +267,13 @@ pub fn refresh_batch_on_ui(weak: &Weak<MainWindow>, state: &SharedState) {
             .unwrap_or_else(|| "Same folder as input".to_string()),
     );
     let count = guard.queue.len() as i32;
-    let footer = batch_footer(&guard, pending, can_start, !conflicts.is_empty());
+    let footer = batch_footer(
+        &guard,
+        pending,
+        can_start,
+        !conflicts.is_empty(),
+        pending_needs_rife,
+    );
     let rows: Vec<BatchRow> = guard
         .queue
         .iter()
@@ -254,7 +292,13 @@ pub fn refresh_batch_on_ui(weak: &Weak<MainWindow>, state: &SharedState) {
     });
 }
 
-fn batch_footer(guard: &AppState, pending: usize, can_start: bool, conflict: bool) -> String {
+fn batch_footer(
+    guard: &AppState,
+    pending: usize,
+    can_start: bool,
+    conflict: bool,
+    needs_rife: bool,
+) -> String {
     let count = guard.queue.len();
     let done = guard
         .queue
@@ -277,6 +321,8 @@ fn batch_footer(guard: &AppState, pending: usize, can_start: bool, conflict: boo
         format!("Running batch · {done} done · {skipped} skipped · {failed} failed")
     } else if guard.sample_cancel.is_some() {
         "Verifying a sample in Compare".to_owned()
+    } else if needs_rife {
+        "Install rife-ncnn-vulkan (rife-v4*) to run queued 48/60 fps jobs.".to_owned()
     } else if pending > 0 && !can_start {
         "Check Preflight before starting".to_owned()
     } else if count == 0 {

@@ -23,6 +23,20 @@ pub fn async_command(tool: &str) -> tokio::process::Command {
     command(tool).into()
 }
 
+pub fn async_command_path(path: &std::path::Path) -> tokio::process::Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let mut cmd = Command::new(path);
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        cmd.into()
+    }
+    #[cfg(not(windows))]
+    tokio::process::Command::new(path)
+}
+
 /// Import the device selected by an explicit Vulkan driver override, including
 /// software devices that libplacebo skips during automatic GPU selection.
 pub fn shader_command() -> tokio::process::Command {
