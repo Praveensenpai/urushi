@@ -30,6 +30,15 @@ export component Inspector inherits Rectangle {
     callback add-to-batch();
 
     in property <bool> sample-running;
+    in property <bool> motion-running: false;
+    in property <bool> can-motion-test: false;
+    in property <bool> has-motion-test: false;
+    in property <bool> motion-has-60fps: false;
+    in property <string> motion-grid-label: "PLAY 2x2";
+    in property <string> motion-summary: "Compare Off vs 60 fps & shaders (10s).";
+    callback run-motion-test();
+    callback cancel-motion-test();
+    callback play-motion-variant(int);
     width: 316px;
     horizontal-stretch: 0;
     background: Theme.surface;
@@ -273,6 +282,75 @@ export component Inspector inherits Rectangle {
                                 color: Theme.ink-dim;
                                 font-size: Theme.font-label;
                                 wrap: word-wrap;
+                            }
+
+                            Rectangle {
+                                height: 1px;
+                                background: Theme.border-subtle;
+                            }
+
+                            VerticalLayout {
+                                spacing: 4px;
+                                Text {
+                                    text: "Motion Test (10s)";
+                                    color: Theme.ink-muted;
+                                    font-size: Theme.font-label;
+                                }
+                                ToolButton {
+                                    label: root.motion-running ? "Cancel 10s test" : "TEST 10s (4-WAY)";
+                                    icon: root.motion-running ? Icons.stop : Icons.play;
+                                    disabled: !root.motion-running && !root.can-motion-test;
+                                    clicked => {
+                                        if root.motion-running {
+                                            root.cancel-motion-test();
+                                        } else {
+                                            root.run-motion-test();
+                                        }
+                                    }
+                                }
+                                Text {
+                                    text: root.motion-running ? "Generating clips · Esc to cancel" : root.motion-summary;
+                                    color: Theme.ink-dim;
+                                    font-size: Theme.font-label;
+                                    wrap: word-wrap;
+                                }
+                                if root.has-motion-test: VerticalLayout {
+                                    spacing: 4px;
+                                    ToolButton {
+                                        label: root.motion-grid-label;
+                                        icon: Icons.play;
+                                        active: true;
+                                        clicked => { root.play-motion-variant(4); }
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 4px;
+                                        ToolButton {
+                                            horizontal-stretch: 1;
+                                            label: "Off";
+                                            clicked => { root.play-motion-variant(0); }
+                                        }
+                                        ToolButton {
+                                            horizontal-stretch: 1;
+                                            label: "Off + Shaders";
+                                            clicked => { root.play-motion-variant(1); }
+                                        }
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 4px;
+                                        ToolButton {
+                                            horizontal-stretch: 1;
+                                            label: "60 fps";
+                                            disabled: !root.motion-has-60fps;
+                                            clicked => { root.play-motion-variant(2); }
+                                        }
+                                        ToolButton {
+                                            horizontal-stretch: 1;
+                                            label: "60 + Shaders";
+                                            disabled: !root.motion-has-60fps;
+                                            clicked => { root.play-motion-variant(3); }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

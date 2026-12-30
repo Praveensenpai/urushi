@@ -195,8 +195,74 @@ pub fn launch_mpv(
         cmd.arg(format!("--glsl-shaders={joined}"));
     }
     cmd.arg("--").arg(input);
+    let mut child = match cmd.spawn() {
+        Ok(child) => child,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            return Err(AppError::InvalidOutput(format!(
+                "mpv not found. {}",
+                crate::domain::probe::ProbeReport::platform_install_hint("mpv")
+            )));
+        }
+        Err(source) => {
+            return Err(AppError::ProcessSpawn {
+                tool: "mpv".to_string(),
+                source,
+            });
+        }
+    };
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(())
+}
+
+/// Loops a generated comparison clip in mpv, falling back to the OS default video player.
+pub fn play_video_loop(path: &Path) -> Result<(), AppError> {
+    let title = path
+        .file_name()
+        .map(|n| format!("Urushi — {}", n.to_string_lossy()))
+        .unwrap_or_else(|| "Urushi — Motion Test".to_string());
+    let mut mpv = super::tools::command("mpv");
+    mpv.arg("--loop-file=inf")
+        .arg(format!("--title={title}"))
+        .arg("--")
+        .arg(path);
+    match mpv.spawn() {
+        Ok(mut child) => {
+            std::thread::spawn(move || {
+                let _ = child.wait();
+            });
+            Ok(())
+        }
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => open_with_os_player(path),
+        Err(source) => Err(AppError::ProcessSpawn {
+            tool: "mpv".to_string(),
+            source,
+        }),
+    }
+}
+
+fn open_with_os_player(path: &Path) -> Result<(), AppError> {
+    #[cfg(target_os = "macos")]
+    let (tool, mut cmd) = {
+        let mut c = std::process::Command::new("open");
+        c.arg(path);
+        ("open", c)
+    };
+    #[cfg(target_os = "windows")]
+    let (tool, mut cmd) = {
+        let mut c = std::process::Command::new("cmd");
+        c.args(["/C", "start", ""]).arg(path);
+        ("cmd", c)
+    };
+    #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+    let (tool, mut cmd) = {
+        let mut c = std::process::Command::new("xdg-open");
+        c.arg(path);
+        ("xdg-open", c)
+    };
     let mut child = cmd.spawn().map_err(|source| AppError::ProcessSpawn {
-        tool: "mpv".to_string(),
+        tool: tool.to_string(),
         source,
     })?;
     std::thread::spawn(move || {

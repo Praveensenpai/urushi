@@ -254,6 +254,7 @@ pub fn refresh_batch_on_ui(weak: &Weak<MainWindow>, state: &SharedState) {
         && conflicts.is_empty()
         && !pending_needs_rife
         && guard.sample_cancel.is_none()
+        && guard.motion_cancel.is_none()
         && guard.probe.ready_for_baking()
         && guard.probe.shader_dir.is_some();
     let skip = guard.config.skip_if_done;
@@ -321,6 +322,8 @@ fn batch_footer(
         format!("Running batch · {done} done · {skipped} skipped · {failed} failed")
     } else if guard.sample_cancel.is_some() {
         "Verifying a sample in Compare".to_owned()
+    } else if guard.motion_cancel.is_some() {
+        "Generating 10s motion test in Compare".to_owned()
     } else if needs_rife {
         "Install rife-ncnn-vulkan (rife-v4*) to run queued 60 fps jobs.".to_owned()
     } else if pending > 0 && !can_start {

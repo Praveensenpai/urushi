@@ -6,6 +6,8 @@ use tokio::sync::{mpsc, watch};
 
 use crate::MainWindow;
 use crate::app::SharedState;
+use crate::app::cli::AutoAction;
+use crate::app::motion_test;
 use crate::app::sample;
 use crate::app::ui_sync::{
     apply_probe_to_ui, frame_to_image, refresh_batch_on_ui, refresh_inspector_on_ui, sync_timeline,
@@ -21,7 +23,7 @@ pub fn trigger_preflight(
     weak: Weak<MainWindow>,
     state: SharedState,
     initial_file: Option<PathBuf>,
-    auto_verify: Option<u32>,
+    auto_action: Option<AutoAction>,
 ) {
     let Ok(guard) = state.lock() else { return };
     let rt = guard.rt.clone();
@@ -43,7 +45,7 @@ pub fn trigger_preflight(
             if let Some(path) = initial_file
                 && st_copy.lock().is_ok_and(|st| st.load_generation == 0)
             {
-                load_active_file(ui_weak, st_copy, path, auto_verify);
+                load_active_file(ui_weak, st_copy, path, auto_action);
             } else {
                 trigger_preview(ui_weak, st_copy);
             }
@@ -55,7 +57,7 @@ pub fn load_active_file(
     weak: Weak<MainWindow>,
     state: SharedState,
     path: PathBuf,
-    auto_verify: Option<u32>,
+    auto_action: Option<AutoAction>,
 ) {
     let Ok(mut guard) = state.lock() else { return };
     let path = std::path::absolute(&path).unwrap_or(path);
@@ -78,6 +80,7 @@ pub fn load_active_file(
                 guard.timestamp_secs = info.frame_timestamp(guard.timestamp_secs);
                 guard.active_media = Some(info);
                 guard.invalidate_sample();
+                guard.invalidate_motion_test();
                 let file_name = path
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
@@ -93,12 +96,11 @@ pub fn load_active_file(
                     ui.set_active_file_name(SharedString::from(file_name));
                     ui.set_preview_error(SharedString::default());
                     sync_timeline(&weak_ui, &st_ui);
+                    super::motion_test::refresh_motion_on_ui(&weak_ui, &st_ui);
                     refresh_inspector_on_ui(&weak_ui, &st_ui);
                 });
                 trigger_preview(weak.clone(), Arc::clone(&state));
-                if let Some(secs) = auto_verify {
-                    sample::start(weak, state, secs);
-                }
+                dispatch_auto_action(weak, state, auto_action);
             }
             Err(err) => {
                 let msg = SharedString::from(err.to_string());
@@ -108,6 +110,18 @@ pub fn load_active_file(
             }
         }
     });
+}
+
+fn dispatch_auto_action(
+    weak: Weak<MainWindow>,
+    state: SharedState,
+    auto_action: Option<AutoAction>,
+) {
+    match auto_action {
+        Some(AutoAction::VerifySample(secs)) => sample::start(weak, state, secs),
+        Some(AutoAction::MotionTest(secs)) => motion_test::start(weak, state, secs),
+        None => {}
+    }
 }
 
 pub fn trigger_preview(weak: Weak<MainWindow>, state: SharedState) {
@@ -204,6 +218,7 @@ fn prepare_batch_ctx(state: &SharedState) -> Option<BatchCtx> {
     let mut guard = state.lock().ok()?;
     if guard.batch_cancel_tx.is_some()
         || guard.sample_cancel.is_some()
+        || guard.motion_cancel.is_some()
         || !guard.probe.ready_for_baking()
     {
         return None;

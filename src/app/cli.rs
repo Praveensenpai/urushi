@@ -17,7 +17,25 @@ pub struct LaunchOptions {
     pub compare_mode: Option<i32>,
     pub zoom_index: Option<i32>,
     pub auto_verify_sample: Option<u32>,
+    pub auto_motion_test: Option<u32>,
     pub inspector_override: Option<i32>,
+}
+
+/// Optional startup verification job launched once the initial file finishes probing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AutoAction {
+    VerifySample(u32),
+    MotionTest(u32),
+}
+
+impl LaunchOptions {
+    pub fn auto_action(&self) -> Option<AutoAction> {
+        if let Some(secs) = self.auto_motion_test {
+            Some(AutoAction::MotionTest(secs))
+        } else {
+            self.auto_verify_sample.map(AutoAction::VerifySample)
+        }
+    }
 }
 
 pub fn parse_args(args: impl IntoIterator<Item = String>) -> Result<LaunchOptions, AppError> {
@@ -60,12 +78,16 @@ fn apply_flag(
             let secs: u32 = parse_num(&next_value(iter, "--verify-sample")?, "--verify-sample")?;
             opts.auto_verify_sample = Some(secs.clamp(1, 30));
         }
+        "--test-motion" => {
+            let secs: u32 = parse_num(&next_value(iter, "--test-motion")?, "--test-motion")?;
+            opts.auto_motion_test = Some(secs.clamp(1, 30));
+        }
         "--inspector" => {
             opts.inspector_override = Some(parse_inspector(&next_value(iter, "--inspector")?)?);
         }
         "--help" | "-h" => {
             println!(
-                "urushi [--probe-json] [--file PATH] [--mode 1..6] [--fps off|60] [--timestamp SECS] [--view compare|batch|preflight] [--compare split|side-by-side|left|right] [--zoom fit|200|400] [--split 0..1] [--verify-sample SECS] [--inspector auto|open|hidden]"
+                "urushi [--probe-json] [--file PATH] [--mode 1..6] [--fps off|60] [--timestamp SECS] [--view compare|batch|preflight] [--compare split|side-by-side|left|right] [--zoom fit|200|400] [--split 0..1] [--verify-sample SECS] [--test-motion SECS] [--inspector auto|open|hidden]"
             );
             std::process::exit(0);
         }
@@ -173,6 +195,8 @@ mod tests {
                 "side-by-side",
                 "--zoom",
                 "200",
+                "--test-motion",
+                "10",
             ]
             .into_iter()
             .map(String::from),
@@ -184,5 +208,7 @@ mod tests {
         assert_eq!(opts.split_ratio, Some(0.35));
         assert_eq!(opts.compare_mode, Some(1));
         assert_eq!(opts.zoom_index, Some(2));
+        assert_eq!(opts.auto_motion_test, Some(10));
+        assert_eq!(opts.auto_action(), Some(super::AutoAction::MotionTest(10)));
     }
 }

@@ -49,10 +49,17 @@ export component MainWindow inherits Window {
     in property <string> timestamp-label: "00:00:00.000";
     in-out property <float> timeline-fraction: 0.0;
     in property <bool> sample-running: false;
+    in property <bool> motion-running: false;
+    in property <bool> has-motion-test: false;
+    in property <bool> motion-has-60fps: false;
+    in property <string> motion-grid-label: "PLAY 2x2";
+    in property <string> motion-summary: "Compare Off vs 60 fps & shaders (10s).";
     in-out property <string> sample-status;
     in property <float> sample-fraction;
     in property <bool> can-start-batch;
     callback cancel-sample();
+    callback run-motion-test();
+    callback play-motion-variant(int);
 
     // Inspector state
     in property <int> preset-index: 0;
@@ -118,7 +125,7 @@ export component MainWindow inherits Window {
     focus-scope := FocusScope {
         changed has-focus => { if !self.has-focus { root.peek-original = false; } }
         key-pressed(ev) => {
-            if ev.text == Key.Escape && root.sample-running {
+            if ev.text == Key.Escape && (root.sample-running || root.motion-running) {
                 root.cancel-sample();
                 return accept;
             }
@@ -164,7 +171,7 @@ export component MainWindow inherits Window {
                 toggle-inspector => { root.inspector-override = root.show-inspector ? 2 : 1; }
             }
 
-            if root.sample-status != "" && (root.sample-running || root.active-view == 0): Rectangle {
+            if root.sample-status != "" && (root.sample-running || root.motion-running || root.active-view == 0): Rectangle {
                 height: 44px;
                 border-width: 1px;
                 border-color: Theme.border;
@@ -182,7 +189,7 @@ export component MainWindow inherits Window {
                         overflow: elide;
                         horizontal-stretch: 1;
                     }
-                    if root.sample-running: Rectangle {
+                    if root.sample-running || root.motion-running: Rectangle {
                         width: 160px;
                         height: 4px;
                         y: (parent.height - self.height) / 2;
@@ -193,13 +200,13 @@ export component MainWindow inherits Window {
                             background: Theme.blue;
                         }
                     }
-                    if root.sample-running && (root.active-view != 0 || (root.is-narrow && root.show-inspector)): ToolButton {
+                    if (root.sample-running || root.motion-running) && (root.active-view != 0 || (root.is-narrow && root.show-inspector)): ToolButton {
                         label: "Cancel";
                         icon: Icons.stop;
                         y: (parent.height - self.height) / 2;
                         clicked => { root.cancel-sample(); }
                     }
-                    if !root.sample-running: ToolButton {
+                    if !root.sample-running && !root.motion-running: ToolButton {
                         label: "Dismiss";
                         y: (parent.height - self.height) / 2;
                         clicked => { root.sample-status = ""; }
@@ -341,7 +348,7 @@ export component MainWindow inherits Window {
                                 icon: root.sample-running ? Icons.stop : Icons.verify;
                                 primary: !root.sample-running;
                                 y: (parent.height - self.height) / 2;
-                                disabled: !root.sample-running && (!root.has-frame || !root.preflight-ok || !root.output-fps-ready || root.batch-running || root.probing);
+                                disabled: !root.sample-running && (!root.has-frame || !root.preflight-ok || !root.output-fps-ready || root.batch-running || root.motion-running || root.probing);
                                 clicked => { if root.sample-running { root.cancel-sample(); } else { root.verify-sample(5); } }
                             }
                         }
@@ -359,6 +366,12 @@ export component MainWindow inherits Window {
                     rife-hint: root.rife-hint;
                     has-sample: root.has-sample;
                     sample-running: root.sample-running;
+                    motion-running: root.motion-running;
+                    can-motion-test: root.has-frame && root.preflight-ok && !root.batch-running && !root.sample-running && !root.probing;
+                    has-motion-test: root.has-motion-test;
+                    motion-has-60fps: root.motion-has-60fps;
+                    motion-grid-label: root.motion-grid-label;
+                    motion-summary: root.motion-summary;
                     right-is-sample: root.right-is-sample;
                     sample-summary: root.sample-summary;
                     orig-size-label: root.orig-size-label;
@@ -371,6 +384,9 @@ export component MainWindow inherits Window {
                     crf-selected(i) => { root.crf-selected(i); }
                     output-fps-selected(i) => { root.output-fps-selected(i); }
                     right-source-toggled(v) => { root.right-source-toggled(v); }
+                    run-motion-test => { root.run-motion-test(); }
+                    cancel-motion-test => { root.cancel-sample(); }
+                    play-motion-variant(i) => { root.play-motion-variant(i); }
                     add-to-batch => { if root.already-queued || root.batch-running { root.active-view = 1; } else { root.add-to-batch(); } }
                 }
             }

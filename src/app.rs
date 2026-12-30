@@ -9,6 +9,7 @@ use crate::MainWindow;
 use crate::domain::compare::{SlotSource, clamp_split};
 use crate::domain::config::{CrfChoice, EncodeConfig, ResolutionTarget};
 use crate::domain::fps::OutputFps;
+use crate::domain::motion_test::{MOTION_TEST_SECS, MotionTestBundle};
 use crate::domain::preset::ShaderPreset;
 use crate::domain::probe::ProbeReport;
 use crate::domain::queue::{QueueItem, SampleEstimate};
@@ -20,11 +21,13 @@ use crate::service::preview_coord::PreviewCoordinator;
 mod batch;
 use batch::{bind_batch_callbacks, push_queue_item};
 pub mod cli;
+mod motion_test;
 mod sample;
 mod tasks;
 mod ui_sync;
 mod update;
 
+use motion_test::refresh_motion_on_ui;
 use tasks::{load_active_file, trigger_preflight, trigger_preview};
 use ui_sync::{refresh_batch_on_ui, refresh_inspector_on_ui, sync_timeline};
 use update::{UpdateState, bind_update_callbacks, refresh_update_on_ui};
@@ -39,9 +42,11 @@ pub struct AppState {
     pub left_slot: SlotSource,
     pub right_is_sample: bool,
     pub sample: Option<SampleEstimate>,
+    pub motion_test: Option<MotionTestBundle>,
     pub queue: Vec<QueueItem>,
     pub next_id: u64,
     sample_cancel: Option<watch::Sender<bool>>,
+    motion_cancel: Option<watch::Sender<bool>>,
     preview_task: Option<tokio::task::AbortHandle>,
     load_generation: u64,
     pub batch_cancel_tx: Option<watch::Sender<bool>>,
@@ -64,9 +69,11 @@ impl AppState {
             left_slot: SlotSource::Original,
             right_is_sample: false,
             sample: None,
+            motion_test: None,
             queue,
             next_id,
             sample_cancel: None,
+            motion_cancel: None,
             preview_task: None,
             load_generation: 0,
             batch_cancel_tx: None,
@@ -80,6 +87,15 @@ impl AppState {
         self.sample = None;
         self.right_is_sample = false;
         if let Some(tx) = &self.sample_cancel {
+            let _ = tx.send(true);
+        }
+    }
+
+    fn invalidate_motion_test(&mut self) {
+        if let Some(bundle) = self.motion_test.take() {
+            motion_test::cleanup_bundle_dir(&bundle);
+        }
+        if let Some(tx) = &self.motion_cancel {
             let _ = tx.send(true);
         }
     }
@@ -98,18 +114,15 @@ pub type SharedState = Arc<Mutex<AppState>>;
 pub fn bind_and_start(ui: &MainWindow, state: &SharedState, opts: cli::LaunchOptions) {
     apply_launch_options(ui, state, &opts);
     refresh_inspector_on_ui(&ui.as_weak(), state);
+    refresh_motion_on_ui(&ui.as_weak(), state);
     refresh_batch_on_ui(&ui.as_weak(), state);
     refresh_update_on_ui(&ui.as_weak(), state);
     bind_compare_callbacks(ui, state);
     bind_inspector_callbacks(ui, state);
     bind_batch_callbacks(ui, state);
     bind_update_callbacks(ui, state);
-    trigger_preflight(
-        ui.as_weak(),
-        Arc::clone(state),
-        opts.file,
-        opts.auto_verify_sample,
-    );
+    let auto_action = opts.auto_action();
+    trigger_preflight(ui.as_weak(), Arc::clone(state), opts.file, auto_action);
 }
 
 fn apply_launch_options(ui: &MainWindow, state: &SharedState, opts: &cli::LaunchOptions) {
@@ -199,14 +212,31 @@ fn bind_seek_and_preview_callbacks(ui: &MainWindow, state: &SharedState) {
     let st = Arc::clone(state);
     let cancel = Arc::clone(state);
     ui.on_cancel_sample(move || {
-        if let Ok(guard) = cancel.lock()
-            && let Some(tx) = &guard.sample_cancel
-        {
-            let _ = tx.send(true);
+        if let Ok(guard) = cancel.lock() {
+            if let Some(tx) = &guard.sample_cancel {
+                let _ = tx.send(true);
+            }
+            if let Some(tx) = &guard.motion_cancel {
+                let _ = tx.send(true);
+            }
         }
     });
     ui.on_verify_sample(move |secs| {
         sample::start(weak.clone(), Arc::clone(&st), secs.max(1) as u32);
+    });
+    bind_motion_callbacks(ui, state);
+}
+
+fn bind_motion_callbacks(ui: &MainWindow, state: &SharedState) {
+    let weak = ui.as_weak();
+    let st = Arc::clone(state);
+    ui.on_run_motion_test(move || {
+        motion_test::start(weak.clone(), Arc::clone(&st), MOTION_TEST_SECS);
+    });
+    let weak = ui.as_weak();
+    let st = Arc::clone(state);
+    ui.on_play_motion_variant(move |idx| {
+        motion_test::play_variant(&weak, &st, idx.max(0) as usize);
     });
 }
 
@@ -240,9 +270,11 @@ fn bind_inspector_callbacks(ui: &MainWindow, state: &SharedState) {
                 return;
             }
             guard.invalidate_sample();
+            guard.invalidate_motion_test();
             guard.config.preset = preset;
             let _ = save_config(&guard.config);
         }
+        refresh_motion_on_ui(&weak, &st);
         refresh_inspector_on_ui(&weak, &st);
         trigger_preview(weak.clone(), Arc::clone(&st));
     });
@@ -255,9 +287,11 @@ fn bind_inspector_callbacks(ui: &MainWindow, state: &SharedState) {
                 return;
             }
             guard.invalidate_sample();
+            guard.invalidate_motion_test();
             guard.config.resolution = res;
             let _ = save_config(&guard.config);
         }
+        refresh_motion_on_ui(&weak, &st);
         refresh_inspector_on_ui(&weak, &st);
         trigger_preview(weak.clone(), Arc::clone(&st));
     });
@@ -274,9 +308,11 @@ fn bind_encode_and_probe_callbacks(ui: &MainWindow, state: &SharedState) {
                 return;
             }
             guard.invalidate_sample();
+            guard.invalidate_motion_test();
             guard.config.crf = crf;
             let _ = save_config(&guard.config);
         }
+        refresh_motion_on_ui(&weak, &st);
         refresh_inspector_on_ui(&weak, &st);
         trigger_preview(weak.clone(), Arc::clone(&st));
     });

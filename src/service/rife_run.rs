@@ -182,10 +182,36 @@ pub fn spawn_decoder(req: &InterpolateRequest<'_>) -> Result<Child, AppError> {
     })
 }
 
+/// Options controlling an `image2pipe` FFmpeg encoder spawned behind RIFE.
+pub struct EncoderOptions<'a> {
+    pub target_fps: f64,
+    pub preset: &'a str,
+    pub use_shader_device: bool,
+}
+
 /// Spawns the FFmpeg `image2pipe` -> `libplacebo` -> `libx265` encoder muxing original streams.
 pub fn spawn_encoder(req: &InterpolateRequest<'_>, target_fps: f64) -> Result<Child, AppError> {
-    let mut cmd = shader_command();
-    let fps_str = format!("{target_fps:.6}");
+    spawn_encoder_with_options(
+        req,
+        EncoderOptions {
+            target_fps,
+            preset: ENCODER_PRESET,
+            use_shader_device: true,
+        },
+    )
+}
+
+/// Spawns an `image2pipe` FFmpeg encoder with a configurable x265 preset and Vulkan device option.
+pub fn spawn_encoder_with_options(
+    req: &InterpolateRequest<'_>,
+    opts: EncoderOptions<'_>,
+) -> Result<Child, AppError> {
+    let mut cmd = if opts.use_shader_device {
+        shader_command()
+    } else {
+        async_command("ffmpeg")
+    };
+    let fps_str = format!("{:.6}", opts.target_fps);
     let crf_str = req.config.crf.value().to_string();
     cmd.args(["-hide_banner", "-loglevel", "error", "-y"])
         .args(["-f", "image2pipe", "-framerate", &fps_str])
@@ -196,7 +222,7 @@ pub fn spawn_encoder(req: &InterpolateRequest<'_>, target_fps: f64) -> Result<Ch
     ])
     .args(["-map_metadata", "1", "-map_chapters", "1"])
     .args(["-vf", req.filter_graph, "-c:v", ENCODER_CODEC])
-    .args(["-preset", ENCODER_PRESET, "-crf", &crf_str])
+    .args(["-preset", opts.preset, "-crf", &crf_str])
     .args(["-pix_fmt", ENCODER_PIX_FMT])
     .args(["-c:a", "copy", "-c:s", "copy", "-c:t", "copy"])
     .args(["-progress", "pipe:1", "-nostats"])
