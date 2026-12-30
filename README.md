@@ -29,7 +29,7 @@
 | | Feature | What it does |
 | :---: | :--- | :--- |
 | <img src="https://api.iconify.design/lucide/columns.svg?color=%2389b4fa" width="16" height="16" /> | **Live Split Compare** | Drag the divider across any frame or switch to side-by-side and zoom views. |
-| <img src="https://api.iconify.design/lucide/layers.svg?color=%23cba6f7" width="16" height="16" /> | **6 Built-In Presets** | Test Anime4K HQ presets and preview a 5-second encoded sample first. |
+| <img src="https://api.iconify.design/lucide/layers.svg?color=%23cba6f7" width="16" height="16" /> | **6 Built-In Presets** | Test Anime4K HQ presets, verify a 5s sample, or compare a 10s 4-way motion test (Off vs 60 fps, with/without shaders). |
 | <img src="https://api.iconify.design/lucide/list-video.svg?color=%23a6e3a1" width="16" height="16" /> | **Batch Processing** | Queue one episode or an entire season while keeping originals untouched. |
 | <img src="https://api.iconify.design/lucide/shield-check.svg?color=%23f9e2af" width="16" height="16" /> | **Keeps Every Track** | Preserves all audio, subtitles, and attached fonts in the saved `.urushi.mkv`. |
 
@@ -50,9 +50,9 @@
 
 Requires a Vulkan-capable GPU with current drivers.
 
-- **Windows**: Download and run [urushi-windows-x86_64-setup.exe](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-windows-x86_64-setup.exe) (`ffmpeg` and `ffprobe` are included).
-- **macOS**: Run `brew install ffmpeg-full`, then run the installer below.
-- **Linux**: Install `ffmpeg` (with `libplacebo` + `libx265`) and Vulkan drivers (Arch: `sudo pacman -S ffmpeg libplacebo vulkan-icd-loader`), then run the installer below.
+- **Windows**: Download and run [urushi-windows-x86_64-setup.exe](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-windows-x86_64-setup.exe) (`ffmpeg`, `ffprobe`, and `mpv` are included and added to `PATH`).
+- **macOS**: Run `brew install ffmpeg-full mpv`, then run the installer below.
+- **Linux**: Install `ffmpeg` (with `libplacebo` + `libx265`), `mpv`, and Vulkan drivers (Arch: `sudo pacman -S ffmpeg libplacebo mpv vulkan-icd-loader`), then run the installer below.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Praveensenpai/urushi/main/install.sh | bash
@@ -61,9 +61,10 @@ curl -fsSL https://raw.githubusercontent.com/Praveensenpai/urushi/main/install.s
 <details>
 <summary>Manual downloads, 60 fps setup, and build from source</summary>
 
-- **Windows ZIP**: [urushi-windows-x86_64.zip](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-windows-x86_64.zip) (keep `ffmpeg.exe` and `ffprobe.exe` beside `Urushi.exe`).
+- **Windows ZIP**: [urushi-windows-x86_64.zip](https://github.com/Praveensenpai/urushi/releases/latest/download/urushi-windows-x86_64.zip) (keep `ffmpeg.exe`, `ffprobe.exe`, `mpv.exe`, `mpv.com`, `d3dcompiler_43.dll`, and the `mpv/` folder beside `Urushi.exe`).
+- **Installer flags (`install.sh`)**: Pass `--with-mpv` to auto-install `mpv` when missing; interactive runs also offer to install `mpv` and add `~/.local/bin` to your shell `PATH`.
 - **macOS / Linux**: Manual archives are attached on [Latest Releases](https://github.com/Praveensenpai/urushi/releases/latest).
-- **Optional 60 fps**: Install `rife-ncnn-vulkan` with a `rife-v4*` model folder and switch **Output FPS** to `60 fps`.
+- **Optional 60 fps**: Install `rife-ncnn-vulkan` with a `rife-v4*` model folder and switch **Output FPS** to `60 fps` (or click **Test 10s (4-Way)** in the Inspector to compare Off/60 fps and shaders in motion).
 - **Updates**: Open **Preflight** inside the app to check for signed SHA-256 updates.
 - **Build from source**: `git clone https://github.com/Praveensenpai/urushi.git && cd urushi && cargo build --release`.
 

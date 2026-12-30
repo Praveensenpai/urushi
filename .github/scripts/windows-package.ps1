@@ -28,8 +28,21 @@ Get-VerifiedFile 'https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffm
 Get-VerifiedFile 'https://codeload.github.com/FFmpeg/FFmpeg/tar.gz/74e4393595cf2b5857f0da925c4e0dd74ea306e5' $source '4ae3618b0d38a14bb8f86a6b90de63c4b6b55d4de8e812a4900d07d2188b54de'
 7z x -y "-o$work" $ffmpeg | Out-Null
 $tools = Join-Path $work 'ffmpeg-9.1-full_build'
+
+$mpvArchive = Join-Path $work 'mpv.7z'
+$mpvDir = Join-Path $work 'mpv-extract'
+$mpvLicense = Join-Path $stage 'mpv-LICENSE.txt'
+Get-VerifiedFile 'https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261210/mpv-x86_64-20261210-git-afd386480c.7z' $mpvArchive 'f91b579ecbbf620c7dcd4de100e5a79589fb5ea224e9d2e95c78c792d5eea63a'
+Get-VerifiedFile 'https://raw.githubusercontent.com/mpv-player/mpv/afd386480c/LICENSE.GPL' $mpvLicense 'edaef632cbb643e4e7a221717a6c441a4c1a7c918e6e4d56debc3d8739b233f6'
+New-Item -ItemType Directory -Path $mpvDir -Force | Out-Null
+7z x -y "-o$mpvDir" $mpvArchive | Out-Null
+
 Copy-Item $Binary "$stage\Urushi.exe"
 Copy-Item "$tools\bin\ffmpeg.exe", "$tools\bin\ffprobe.exe" $stage
+Copy-Item "$mpvDir\mpv.exe", "$mpvDir\mpv.com", "$mpvDir\d3dcompiler_43.dll" $stage
+if (Test-Path -LiteralPath "$mpvDir\mpv") {
+    Copy-Item "$mpvDir\mpv" "$stage\mpv" -Recurse -Force
+}
 Copy-Item "$tools\LICENSE" "$stage\FFmpeg-LICENSE.txt"
 Copy-Item "$tools\README.txt" "$stage\FFmpeg-build.txt"
 Copy-Item LICENSE "$stage\Urushi-LICENSE.txt"

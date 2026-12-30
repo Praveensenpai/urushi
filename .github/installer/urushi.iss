@@ -43,7 +43,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-Name: "addtopath"; Description: "Add Urushi, ffmpeg, and ffprobe to PATH"; GroupDescription: "System integration:"
+Name: "addtopath"; Description: "Add Urushi, ffmpeg, ffprobe, and mpv to PATH"; GroupDescription: "System integration:"
 
 [Files]
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

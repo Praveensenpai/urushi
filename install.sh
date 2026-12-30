@@ -37,6 +37,7 @@ Install the prebuilt Urushi binary and app launcher entry for your OS and CPU.
 Options:
   --dir PATH        Install directory for CLI binary (default: ~/.local/bin)
   --version TAG     Release tag to install, e.g. v0.1.5 (default: latest)
+  --with-mpv        Install mpv automatically if missing
   --no-app          Skip creating the macOS .app bundle / Linux .desktop entry
   --dry-run         Print planned actions without making changes
   -h, --help        Show this help message
@@ -190,26 +191,104 @@ app_entry_path() {
     fi
 }
 
-check_path() {
-    local install_dir="$1"
-    case ":${PATH:-}:" in
-        *":${install_dir}:"*) ;;
-        *)
-            log_warn "${install_dir} is not in your PATH."
-            log_warn "Add to your shell profile: export PATH=\"${install_dir}:\$PATH\""
-            ;;
+is_interactive() {
+    [ -t 2 ] && [ -r /dev/tty ] && [ -w /dev/tty ]
+}
+
+confirm_tty() {
+    local prompt="$1" reply=""
+    printf "%s" "$prompt" >/dev/tty
+    IFS= read -r reply </dev/tty || return 1
+    case "${reply}" in
+        "" | y | Y | yes | YES) return 0 ;;
+        *) return 1 ;;
     esac
+}
+
+detect_mpv_install() {
+    local os="$1"
+    if [ "$os" = "darwin" ] && command -v brew >/dev/null 2>&1; then
+        printf '%s\n' "brew install mpv"
+    elif command -v pacman >/dev/null 2>&1; then
+        printf '%s\n' "sudo pacman -S --needed mpv"
+    elif command -v apt-get >/dev/null 2>&1; then
+        printf '%s\n' "sudo apt-get update && sudo apt-get install -y mpv"
+    elif command -v dnf >/dev/null 2>&1; then
+        printf '%s\n' "sudo dnf install -y mpv"
+    elif command -v zypper >/dev/null 2>&1; then
+        printf '%s\n' "sudo zypper install -y mpv"
+    fi
+}
+
+ensure_mpv() {
+    local os="$1" auto_mpv="$2" install_cmd=""
+    if command -v mpv >/dev/null 2>&1; then
+        log_ok "mpv found: $(command -v mpv)"
+        return 0
+    fi
+    install_cmd="$(detect_mpv_install "$os")"
+    if [ -z "$install_cmd" ]; then
+        log_warn "mpv not found. Install mpv with your package manager for playback."
+        return 0
+    fi
+    if [ "$auto_mpv" = "1" ] || { is_interactive && confirm_tty "Install mpv now (${install_cmd})? [Y/n] "; }; then
+        log_info "Installing mpv..."
+        if is_interactive; then
+            bash -c "$install_cmd" </dev/tty || log_warn "mpv install failed. Run manually: ${install_cmd}"
+        else
+            bash -c "$install_cmd" || log_warn "mpv install failed. Run manually: ${install_cmd}"
+        fi
+    else
+        log_warn "mpv not found. Install with: ${install_cmd} (or re-run with --with-mpv)"
+    fi
+}
+
+shell_profile_path() {
+    local shell_name="${SHELL:-sh}"
+    shell_name="${shell_name##*/}"
+    case "$shell_name" in
+        zsh) printf '%s\n' "${HOME}/.zshrc" ;;
+        fish) printf '%s\n' "${XDG_CONFIG_HOME:-${HOME}/.config}/fish/config.fish" ;;
+        bash) printf '%s\n' "${HOME}/.bashrc" ;;
+        *) printf '%s\n' "${HOME}/.profile" ;;
+    esac
+}
+
+check_path() {
+    local install_dir="$1" profile="" line=""
+    case ":${PATH:-}:" in
+        *":${install_dir}:"*) return 0 ;;
+    esac
+    profile="$(shell_profile_path)"
+    if [ "${profile##*/}" = "config.fish" ]; then
+        line="fish_add_path \"${install_dir}\""
+    else
+        line="export PATH=\"${install_dir}:\$PATH\""
+    fi
+    log_warn "${install_dir} is not in your PATH."
+    if is_interactive && confirm_tty "Add ${install_dir} to ${profile}? [Y/n] "; then
+        mkdir -p "$(dirname "$profile")"
+        if [ -f "$profile" ] && grep -Fq "$install_dir" "$profile"; then
+            log_ok "PATH entry already present in ${profile}. Restart your shell."
+        else
+            printf '\n%s\n' "$line" >> "$profile"
+            log_ok "Added PATH entry to ${profile}. Restart your shell to apply."
+        fi
+    else
+        log_warn "Add to ${profile}: ${line}"
+    fi
 }
 
 main() {
     local install_dir="${URUSHI_INSTALL_DIR:-${HOME}/.local/bin}"
-    local version="latest" dry_run="0" create_app="1"
+    local version="latest" dry_run="0" create_app="1" auto_mpv="0"
     local os asset base_url bin_path
 
     while [ $# -gt 0 ]; do
         case "$1" in
             --dir) [ $# -ge 2 ] || { log_error "--dir requires a path"; exit 1; }; install_dir="$2"; shift 2 ;;
             --version) [ $# -ge 2 ] || { log_error "--version requires a tag"; exit 1; }; version="$2"; shift 2 ;;
+            --with-mpv) auto_mpv="1"; shift ;;
             --no-app) create_app="0"; shift ;;
             --dry-run) dry_run="1"; shift ;;
             -h | --help) usage; exit 0 ;;
@@ -234,6 +313,7 @@ main() {
     log_info "Source URL: ${base_url}/${asset}"
     log_info "Install path: ${bin_path}"
     [ "$create_app" = "1" ] && log_info "App entry: $(app_entry_path "$os")"
+    [ "$auto_mpv" = "1" ] && log_info "mpv install: enabled if missing"
 
     if [ "$dry_run" = "1" ]; then
         log_ok "Dry run complete (no files changed)."
@@ -249,6 +329,7 @@ main() {
             install_linux_desktop "$bin_path"
         fi
     fi
+    ensure_mpv "$os" "$auto_mpv"
     check_path "$install_dir"
 }
 

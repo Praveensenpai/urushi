@@ -50,7 +50,7 @@ function Test-InstalledApp {
         -Wait -PassThru
     if ($setupProc.ExitCode -ne 0) { throw "Installer exited with $($setupProc.ExitCode)" }
 
-    foreach ($name in @('Urushi.exe', 'ffmpeg.exe', 'ffprobe.exe', 'unins000.exe', 'FFmpeg-LICENSE.txt', 'Urushi-LICENSE.txt')) {
+    foreach ($name in @('Urushi.exe', 'ffmpeg.exe', 'ffprobe.exe', 'mpv.exe', 'mpv.com', 'd3dcompiler_43.dll', 'mpv\fonts.conf', 'unins000.exe', 'FFmpeg-LICENSE.txt', 'mpv-LICENSE.txt', 'Urushi-LICENSE.txt')) {
         $file = Join-Path $installDir $name
         if (-not (Test-Path -LiteralPath $file)) {
             throw "Expected installed file missing: $file"
@@ -76,8 +76,9 @@ function Test-InstalledApp {
 
     $ffmpegFound = (Get-Command ffmpeg -ErrorAction Stop).Source
     $ffprobeFound = (Get-Command ffprobe -ErrorAction Stop).Source
-    if ($ffmpegFound -ne (Join-Path $installDir 'ffmpeg.exe') -or $ffprobeFound -ne (Join-Path $installDir 'ffprobe.exe')) {
-        throw "Unexpected ffmpeg/ffprobe resolution: $ffmpegFound, $ffprobeFound"
+    $mpvFound = (Get-Command mpv -ErrorAction Stop).Source
+    if ($ffmpegFound -ne (Join-Path $installDir 'ffmpeg.exe') -or $ffprobeFound -ne (Join-Path $installDir 'ffprobe.exe') -or (Split-Path -Parent $mpvFound) -ne $installDir) {
+        throw "Unexpected tool resolution: $ffmpegFound, $ffprobeFound, $mpvFound"
     }
 
     $exe = Join-Path $installDir 'Urushi.exe'
@@ -89,7 +90,7 @@ function Test-InstalledApp {
     if ($probe.ExitCode -ne 0) { throw "Preflight exited with $($probe.ExitCode)" }
     $checks = Get-Content -Raw $report | ConvertFrom-Json
     $checks.checks | Format-Table name, status, detail
-    if (!$checks.ffmpeg_version -or !$checks.ffprobe_version -or !$checks.libplacebo_available -or !$checks.gpu_test_ok -or
+    if (!$checks.ffmpeg_version -or !$checks.ffprobe_version -or !$checks.mpv_version -or !$checks.libplacebo_available -or !$checks.gpu_test_ok -or
         !($checks.encoders | Where-Object { $_.name -eq 'libx265' -and $_.test_encode_ok }) -or
         @($checks.shaders | Where-Object { $_.exists }).Count -ne 10) {
         Get-Content $report

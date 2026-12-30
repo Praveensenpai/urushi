@@ -127,7 +127,7 @@ impl ProbeReport {
                 "ffmpeg" | "ffprobe" | "libplacebo" => {
                     "Reinstall Urushi with the Windows installer, or keep ffmpeg.exe and ffprobe.exe beside Urushi.exe."
                 }
-                "mpv" => "Optional. Put mpv.exe beside Urushi.exe or on PATH.",
+                "mpv" => "Bundled in the Windows installer. Reinstall Urushi or put mpv.exe beside Urushi.exe or on PATH.",
                 "rife" => {
                     "Optional (60 fps only). Put rife-ncnn-vulkan.exe and a rife-v4 model folder beside Urushi.exe or on PATH."
                 }
