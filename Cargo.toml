@@ -1,8 +1,8 @@
 [package]
 name = "urushi"
-version = "0.3.0-beta.4"
+version = "0.3.0-beta.5"
 edition = "2024"
-description = "Minimal desktop GUI for baking Anime4K HQ shaders into video files via ffmpeg + libplacebo"
+description = "Desktop GUI for Anime4K upscaling, live compare, and optional 60 fps video export"
 license = "MIT"
 repository = "https://github.com/Praveensenpai/urushi"
 
