@@ -108,6 +108,8 @@ pub struct EncodeConfig {
     pub resolution: ResolutionTarget,
     #[serde(default)]
     pub output_fps: OutputFps,
+    #[serde(default)]
+    pub include_beta: bool,
     pub output_template: String,
     pub output_dir: Option<PathBuf>,
     pub skip_if_done: bool,
@@ -121,6 +123,7 @@ impl Default for EncodeConfig {
             crf: CrfChoice::default(),
             resolution: ResolutionTarget::default(),
             output_fps: OutputFps::default(),
+            include_beta: false,
             output_template: DEFAULT_OUTPUT_TEMPLATE.to_string(),
             output_dir: None,
             skip_if_done: true,

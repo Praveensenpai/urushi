@@ -167,6 +167,8 @@ PATH="$(brew --prefix ffmpeg-full)/bin:$PATH" "$HOME/.local/bin/urushi"
 
 After installing a missing tool or updating your graphics driver, click **Re-run Probe**. Warnings for **mpv**, **rife** (only needed for 60 fps), or optional hardware encoders (`hevc_vaapi`, `hevc_videotoolbox`, `hevc_nvenc`) are safe to ignore when **Output FPS** is **Off**.
 
+To update Urushi from inside the app, open **Preflight** and use the **Updates** card at the top. Leave **Beta: Off** for stable releases, or switch to **Beta: On** to include beta pre-releases, then click **Check Updates**. Downloads are SHA-256 verified before replacing the app.
+
 To enable **60 fps**, install `rife-ncnn-vulkan` with a `rife-v4*` model folder (containing `flownet.param` and `flownet.bin`):
 
 - On **Arch Linux**: install `rife-ncnn-vulkan-bin` (AUR) or extract a release bundle with `rife-v4*` models into `~/.local/share/rife-ncnn-vulkan` and link the binary into `~/.local/bin/rife-ncnn-vulkan`.

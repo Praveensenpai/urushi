@@ -78,17 +78,21 @@ export component MainWindow inherits Window {
     in property <string> output-dir-label: "Same folder as input";
     in property <string> batch-footer-summary: "Idle";
 
-    // Preflight state
+    // Preflight & update state
     in property <[ProbeRow]> probe-checks;
     in property <[ProbeRow]> probe-encoders;
     in property <string> shader-dir-label: "Scanning...";
-
+    in property <string> current-version-label: "";
+    in property <bool> update-beta-enabled: false;
+    in property <string> update-status: "";
+    in property <string> update-status-kind: "";
+    in property <string> update-action-label: "CHECK UPDATES";
+    in property <bool> update-has-available: false;
+    in property <bool> update-busy: false;
     public function reveal-video() {
         root.active-view = 0;
         if root.is-narrow { root.inspector-override = 2; }
     }
-
-    // Callbacks
     callback open-file();
     callback seek-delta(float);
     callback seek-fraction(float);
@@ -108,6 +112,8 @@ export component MainWindow inherits Window {
     callback batch-remove(int);
     callback batch-retry(int);
     callback rerun-probe();
+    callback update-toggle-beta(bool);
+    callback update-action();
 
     focus-scope := FocusScope {
         changed has-focus => { if !self.has-focus { root.peek-original = false; } }
@@ -392,8 +398,18 @@ export component MainWindow inherits Window {
                 checks: root.probe-checks;
                 encoders: root.probe-encoders;
                 probing: root.probing;
+                batch-running: root.batch-running;
                 shader-dir-label: root.shader-dir-label;
+                current-version-label: root.current-version-label;
+                update-beta-enabled: root.update-beta-enabled;
+                update-status: root.update-status;
+                update-status-kind: root.update-status-kind;
+                update-action-label: root.update-action-label;
+                update-has-available: root.update-has-available;
+                update-busy: root.update-busy;
                 rerun-probe => { root.rerun-probe(); }
+                update-toggle-beta(v) => { root.update-toggle-beta(v); }
+                update-action => { root.update-action(); }
             }
         }
     }

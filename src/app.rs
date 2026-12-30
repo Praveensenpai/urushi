@@ -23,9 +23,11 @@ pub mod cli;
 mod sample;
 mod tasks;
 mod ui_sync;
+mod update;
 
 use tasks::{load_active_file, trigger_preflight, trigger_preview};
 use ui_sync::{refresh_batch_on_ui, refresh_inspector_on_ui, sync_timeline};
+use update::{UpdateState, bind_update_callbacks, refresh_update_on_ui};
 
 /// Shared mutable application state coordinated between Slint callbacks and tokio tasks.
 pub struct AppState {
@@ -44,6 +46,7 @@ pub struct AppState {
     load_generation: u64,
     pub batch_cancel_tx: Option<watch::Sender<bool>>,
     pub preview_coord: PreviewCoordinator,
+    pub update: UpdateState,
     pub rt: Handle,
 }
 
@@ -68,6 +71,7 @@ impl AppState {
             load_generation: 0,
             batch_cancel_tx: None,
             preview_coord: PreviewCoordinator::new(),
+            update: UpdateState::default(),
             rt,
         }
     }
@@ -95,9 +99,11 @@ pub fn bind_and_start(ui: &MainWindow, state: &SharedState, opts: cli::LaunchOpt
     apply_launch_options(ui, state, &opts);
     refresh_inspector_on_ui(&ui.as_weak(), state);
     refresh_batch_on_ui(&ui.as_weak(), state);
+    refresh_update_on_ui(&ui.as_weak(), state);
     bind_compare_callbacks(ui, state);
     bind_inspector_callbacks(ui, state);
     bind_batch_callbacks(ui, state);
+    bind_update_callbacks(ui, state);
     trigger_preflight(
         ui.as_weak(),
         Arc::clone(state),

@@ -62,9 +62,22 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn apply_probe_to_ui (ui : & MainWindow , report : & ProbeReport)
   ```
 
-### `src/app.rs` (Role: general, Lines: 343)
+### `src/app/update.rs` (Role: general, Lines: 212)
+- **Responsibility**: Core general logic in src/app/update.rs
+- **Imports**: use std :: sync :: Arc , use slint :: { ComponentHandle , SharedString , Weak } , use crate :: MainWindow , use crate :: app :: SharedState , use crate :: infra :: storage :: save_config , use crate :: service :: update_install :: { InstallOutcome , check_github_updates , install_update } , use crate :: service :: updater :: { CURRENT_VERSION , UpdateCandidate } 
+- **Types & Enums**:
+  ```rust
+  pub enum UpdateState
+  ```
+- **Public Functions & Signatures**:
+  ```rust
+  fn refresh_update_on_ui (weak : & Weak < MainWindow > , state : & SharedState)
+  fn bind_update_callbacks (ui : & MainWindow , state : & SharedState)
+  ```
+
+### `src/app.rs` (Role: general, Lines: 349)
 - **Responsibility**: Core general logic in src/app.rs
-- **Imports**: use std :: path :: PathBuf , use std :: sync :: { Arc , Mutex } , use slint :: ComponentHandle , use tokio :: runtime :: Handle , use tokio :: sync :: watch , use crate :: MainWindow , use crate :: domain :: compare :: { SlotSource , clamp_split } , use crate :: domain :: config :: { CrfChoice , EncodeConfig , ResolutionTarget } , use crate :: domain :: fps :: OutputFps , use crate :: domain :: preset :: ShaderPreset , use crate :: domain :: probe :: ProbeReport , use crate :: domain :: queue :: { QueueItem , SampleEstimate } , use crate :: infra :: ffprobe :: MediaInfo , use crate :: infra :: preview :: launch_mpv , use crate :: infra :: storage :: { load_config , load_queue , save_config } , use crate :: service :: preview_coord :: PreviewCoordinator , use batch :: { bind_batch_callbacks , push_queue_item } , use tasks :: { load_active_file , trigger_preflight , trigger_preview } , use ui_sync :: { refresh_batch_on_ui , refresh_inspector_on_ui , sync_timeline } 
+- **Imports**: use std :: path :: PathBuf , use std :: sync :: { Arc , Mutex } , use slint :: ComponentHandle , use tokio :: runtime :: Handle , use tokio :: sync :: watch , use crate :: MainWindow , use crate :: domain :: compare :: { SlotSource , clamp_split } , use crate :: domain :: config :: { CrfChoice , EncodeConfig , ResolutionTarget } , use crate :: domain :: fps :: OutputFps , use crate :: domain :: preset :: ShaderPreset , use crate :: domain :: probe :: ProbeReport , use crate :: domain :: queue :: { QueueItem , SampleEstimate } , use crate :: infra :: ffprobe :: MediaInfo , use crate :: infra :: preview :: launch_mpv , use crate :: infra :: storage :: { load_config , load_queue , save_config } , use crate :: service :: preview_coord :: PreviewCoordinator , use batch :: { bind_batch_callbacks , push_queue_item } , use tasks :: { load_active_file , trigger_preflight , trigger_preview } , use ui_sync :: { refresh_batch_on_ui , refresh_inspector_on_ui , sync_timeline } , use update :: { UpdateState , bind_update_callbacks , refresh_update_on_ui } 
 - **Types & Enums**:
   ```rust
   pub struct AppState
@@ -89,7 +102,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn clamp_split (ratio : f32) -> f32
   ```
 
-### `src/domain/config.rs` (Role: domain, Lines: 350)
+### `src/domain/config.rs` (Role: domain, Lines: 353)
 - **Responsibility**: Core domain logic in src/domain/config.rs
 - **Imports**: use std :: path :: { Path , PathBuf } , use serde :: { Deserialize , Serialize } , use crate :: domain :: fps :: OutputFps , use crate :: domain :: preset :: ShaderPreset 
 - **Types & Enums**:
@@ -401,7 +414,42 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn sample_path () -> std :: path :: PathBuf
   ```
 
-### `src/service.rs` (Role: general, Lines: 5)
+### `src/service/update_install.rs` (Role: general, Lines: 264)
+- **Responsibility**: Core general logic in src/service/update_install.rs
+- **Imports**: use std :: path :: Path , use std :: process :: Stdio , use crate :: error :: AppError , use crate :: infra :: tools :: async_command , # [cfg (windows)] use crate :: infra :: tools :: command , use crate :: service :: updater :: { CURRENT_VERSION , GithubRelease , UpdateCandidate , current_platform_asset , parse_sha256_file , releases_api_url , select_update , } 
+- **Types & Enums**:
+  ```rust
+  pub enum InstallOutcome
+  ```
+- **Public Functions & Signatures**:
+  ```rust
+  async fn check_github_updates (include_beta : bool) -> Result < Option < UpdateCandidate > , AppError >
+  async fn install_update (candidate : & UpdateCandidate) -> Result < InstallOutcome , AppError >
+  ```
+
+### `src/service/updater.rs` (Role: general, Lines: 310)
+- **Responsibility**: Core general logic in src/service/updater.rs
+- **Imports**: use std :: cmp :: Ordering , use serde :: Deserialize 
+- **Types & Enums**:
+  ```rust
+  pub struct ReleaseAsset
+  pub struct GithubRelease
+  pub struct UpdateCandidate
+  pub struct SemVer
+  pub enum PreIdent
+  ```
+- **Public Functions & Signatures**:
+  ```rust
+  fn releases_api_url () -> String
+  fn parse (raw : & str) -> Option < Self >
+  fn is_prerelease (& self) -> bool
+  fn platform_asset_name (os : & str , arch : & str , windows_installer : bool) -> Option < & 'static str >
+  fn current_platform_asset () -> Option < & 'static str >
+  fn select_update (releases : & [GithubRelease] , current : & str , include_beta : bool , asset_name : & str ,) -> Option < UpdateCandidate >
+  fn parse_sha256_file (contents : & str , expected_filename : & str) -> Option < String >
+  ```
+
+### `src/service.rs` (Role: general, Lines: 7)
 - **Responsibility**: Core general logic in src/service.rs
 
 ## 4. Execution Lifecycle Trace

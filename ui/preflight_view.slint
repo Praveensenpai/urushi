@@ -72,9 +72,19 @@ export component PreflightView inherits Rectangle {
     in property <[ProbeRow]> checks;
     in property <[ProbeRow]> encoders;
     in property <bool> probing: false;
+    in property <bool> batch-running: false;
     in property <string> shader-dir-label: "Scanning...";
+    in property <string> current-version-label: "";
+    in property <bool> update-beta-enabled: false;
+    in property <string> update-status: "";
+    in property <string> update-status-kind: "";
+    in property <string> update-action-label: "CHECK UPDATES";
+    in property <bool> update-has-available: false;
+    in property <bool> update-busy: false;
 
     callback rerun-probe();
+    callback update-toggle-beta(bool);
+    callback update-action();
 
     background: Theme.canvas;
 
@@ -115,6 +125,65 @@ export component PreflightView inherits Rectangle {
             VerticalLayout {
                 spacing: 8px;
                 alignment: start;
+                SectionLabel { label: "UPDATES"; icon: Icons.refresh; tint: Theme.blue; }
+                Rectangle {
+                    background: Theme.surface;
+                    border-radius: Theme.radius-card;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 8px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 2px;
+                                Text {
+                                    text: "Urushi " + root.current-version-label;
+                                    color: Theme.ink;
+                                    font-size: Theme.font-body;
+                                    font-weight: 600;
+                                }
+                                Text {
+                                    text: root.update-status;
+                                    color: root.update-status-kind == "ok" ? Theme.teal
+                                        : root.update-status-kind == "err" ? Theme.pink
+                                        : root.update-status-kind == "info" ? Theme.blue
+                                        : Theme.ink-muted;
+                                    font-size: Theme.font-small;
+                                    wrap: word-wrap;
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                HorizontalLayout {
+                                    spacing: 4px;
+                                    ToolButton {
+                                        label: "Beta: Off";
+                                        active: !root.update-beta-enabled;
+                                        disabled: root.update-busy;
+                                        clicked => { root.update-toggle-beta(false); }
+                                    }
+                                    ToolButton {
+                                        label: "Beta: On";
+                                        active: root.update-beta-enabled;
+                                        disabled: root.update-busy;
+                                        clicked => { root.update-toggle-beta(true); }
+                                    }
+                                    ToolButton {
+                                        label: root.update-action-label;
+                                        icon: Icons.refresh;
+                                        primary: root.update-has-available;
+                                        disabled: root.update-busy || (root.update-has-available && root.batch-running);
+                                        clicked => { root.update-action(); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Rectangle { height: 4px; }
                 SectionLabel { label: "RUNTIME DEPENDENCIES"; icon: Icons.layers; }
                 for c in root.checks: CheckRow { entry: c; }
                 Rectangle { height: 4px; }

@@ -4688,7 +4688,7 @@ dependencies = [
 
 [[package]]
 name = "urushi"
-version = "0.3.0-beta.2"
+version = "0.3.0-beta.3"
 dependencies = [
  "dirs",
  "png",
