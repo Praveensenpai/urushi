@@ -1,5 +1,5 @@
 import { ScrollView } from "std-widgets.slint";
-import { Theme, ToolButton, Icons, SectionLabel } from "theme.slint";
+import { Theme, ToolButton, Icons, SectionLabel, Glyph } from "theme.slint";
 
 export struct ShaderItem {
     name: string,
@@ -36,6 +36,7 @@ export component Inspector inherits Rectangle {
     in property <bool> motion-has-60fps: false;
     in property <string> motion-grid-label: "PLAY 2x2";
     in property <string> motion-summary: "Compare Off vs 60 fps & shaders (10s).";
+    in-out property <bool> shader-stack-open: false;
     callback run-motion-test();
     callback cancel-motion-test();
     callback play-motion-variant(int);
@@ -109,39 +110,6 @@ export component Inspector inherits Rectangle {
                                 label: "6 · C+A HQ";
                                 active: root.preset-index == 5;
                                 clicked => { root.preset-selected(5); }
-                            }
-                        }
-                    }
-                }
-
-                // Verified shader stack
-                VerticalLayout {
-                    spacing: 4px;
-                    SectionLabel { label: "SHADER STACK"; icon: Icons.layers; tint: Theme.violet; }
-                    Rectangle {
-                        background: Theme.canvas;
-                        border-radius: Theme.radius-card;
-                        border-width: 1px;
-                        border-color: Theme.border-subtle;
-                        VerticalLayout {
-                            padding: 5px;
-                            spacing: 1px;
-                            for item in root.shader-stack: HorizontalLayout {
-                                spacing: 6px;
-                                Text {
-                                    text: item.exists ? "✓" : "✕";
-                                    color: item.exists ? Theme.teal : Theme.pink;
-                                    font-size: Theme.font-label;
-                                    font-weight: 700;
-                                    width: 12px;
-                                }
-                                Text {
-                                    text: item.name;
-                                    color: item.exists ? Theme.ink-muted : Theme.ink-dim;
-                                    font-size: 11px;
-                                    overflow: elide;
-                                    horizontal-stretch: 1;
-                                }
                             }
                         }
                     }
@@ -350,6 +318,96 @@ export component Inspector inherits Rectangle {
                                             clicked => { root.play-motion-variant(3); }
                                         }
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Collapsible verified shader stack (collapsed by default so Output FPS stays above the fold)
+                VerticalLayout {
+                    spacing: 4px;
+                    stack-toggle := Rectangle {
+                        height: 28px;
+                        border-radius: Theme.radius-control;
+                        background: stack-ta.has-hover ? Theme.surface-elevated : Theme.canvas;
+                        border-width: 1px;
+                        border-color: stack-focus.has-focus ? Theme.blue : stack-ta.has-hover ? Theme.ink-muted : Theme.border-subtle;
+                        accessible-role: button;
+                        accessible-label: "Toggle shader stack";
+                        accessible-action-default => { root.shader-stack-open = !root.shader-stack-open; }
+
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            spacing: 6px;
+                            Glyph {
+                                width: 14px;
+                                height: 14px;
+                                y: (parent.height - self.height) / 2;
+                                icon: Icons.layers;
+                                tint: Theme.violet;
+                            }
+                            Text {
+                                text: "SHADER STACK";
+                                color: Theme.ink-muted;
+                                font-size: 11px;
+                                font-family: "monospace";
+                                letter-spacing: 1.4px;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                            Text {
+                                text: root.shader-stack.length + " shaders";
+                                color: Theme.ink-dim;
+                                font-size: 11px;
+                                vertical-alignment: center;
+                            }
+                            Glyph {
+                                width: 14px;
+                                height: 14px;
+                                y: (parent.height - self.height) / 2;
+                                icon: root.shader-stack-open ? Icons.chevron-down : Icons.chevron-right;
+                                tint: Theme.ink-muted;
+                            }
+                        }
+                        stack-focus := FocusScope {
+                            key-pressed(ev) => {
+                                if ev.text == Key.Return || ev.text == " " {
+                                    root.shader-stack-open = !root.shader-stack-open;
+                                    return accept;
+                                }
+                                reject
+                            }
+                        }
+                        stack-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.shader-stack-open = !root.shader-stack-open; }
+                        }
+                    }
+                    if root.shader-stack-open: Rectangle {
+                        background: Theme.canvas;
+                        border-radius: Theme.radius-card;
+                        border-width: 1px;
+                        border-color: Theme.border-subtle;
+                        VerticalLayout {
+                            padding: 5px;
+                            spacing: 1px;
+                            for item in root.shader-stack: HorizontalLayout {
+                                spacing: 6px;
+                                Text {
+                                    text: item.exists ? "✓" : "✕";
+                                    color: item.exists ? Theme.teal : Theme.pink;
+                                    font-size: Theme.font-label;
+                                    font-weight: 700;
+                                    width: 12px;
+                                }
+                                Text {
+                                    text: item.name;
+                                    color: item.exists ? Theme.ink-muted : Theme.ink-dim;
+                                    font-size: 11px;
+                                    overflow: elide;
+                                    horizontal-stretch: 1;
                                 }
                             }
                         }
