@@ -62,7 +62,7 @@ Requires a Vulkan-capable GPU with current drivers.
 curl -fsSL https://raw.githubusercontent.com/Praveensenpai/urushi/main/install.sh | bash
 
 # Latest beta (includes 60 fps Output FPS toggle and 10s 4-way motion test)
-curl -fsSL https://raw.githubusercontent.com/Praveensenpai/urushi/main/install.sh | bash -s -- --version v0.3.0-beta.5
+curl -fsSL https://raw.githubusercontent.com/Praveensenpai/urushi/main/install.sh | bash -s -- --version v0.3.0-beta.6
 ```
 
 <details>

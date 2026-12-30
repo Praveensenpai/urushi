@@ -1,6 +1,6 @@
 [package]
 name = "urushi"
-version = "0.3.0-beta.5"
+version = "0.3.0-beta.6"
 edition = "2024"
 description = "Desktop GUI for Anime4K upscaling, live compare, and optional 60 fps video export"
 license = "MIT"

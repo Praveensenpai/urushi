@@ -44,7 +44,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn cleanup_bundle_dir (bundle : & MotionTestBundle)
   ```
 
-### `src/app/sample.rs` (Role: general, Lines: 126)
+### `src/app/sample.rs` (Role: general, Lines: 136)
 - **Responsibility**: Core general logic in src/app/sample.rs
 - **Imports**: use super :: { tasks :: trigger_preview , ui_sync :: { refresh_batch_on_ui , refresh_inspector_on_ui } , } , use crate :: service :: sample_verify :: { SampleRequest , run_sample_verify } , use crate :: { MainWindow , app :: SharedState , domain :: queue :: { JobProgress , SampleEstimate } , error :: AppError , } , use slint :: Weak , use std :: time :: { Duration , Instant } , use tokio :: sync :: { mpsc , watch } 
 - **Public Functions & Signatures**:
@@ -388,11 +388,11 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   async fn process_queue_item (job : BatchJob < '_ > , progress_tx : mpsc :: Sender < (u64 , JobProgress) > , mut cancel_rx : watch :: Receiver < bool > ,) -> JobOutcome
   ```
 
-### `src/service/interpolate/chunks.rs` (Role: general, Lines: 228)
+### `src/service/interpolate/chunks.rs` (Role: general, Lines: 252)
 - **Responsibility**: Core general logic in src/service/interpolate/chunks.rs
-- **Imports**: use std :: path :: Path , use tokio :: io :: { AsyncReadExt , AsyncWriteExt } , use tokio :: process :: { ChildStdin , ChildStdout } , use tokio :: sync :: watch , use crate :: domain :: fps :: { SCENE_CUT_THRESHOLD , map_frame_position , scene_diff } , use crate :: error :: AppError , use crate :: service :: rife_run :: { RifeRunner , downsample_luma , frame_png_path , write_rgb_png } 
+- **Imports**: use std :: path :: Path , use tokio :: io :: { AsyncReadExt , AsyncWriteExt } , use tokio :: process :: { ChildStdin , ChildStdout } , use tokio :: sync :: watch , use crate :: domain :: fps :: { SCENE_CUT_THRESHOLD , map_frame_position , scene_diff } , use crate :: domain :: queue :: JobProgress , use crate :: error :: AppError , use crate :: service :: rife_run :: { RifeChunkArgs , RifeProgress , RifeRunner , downsample_luma , frame_png_path , write_rgb_png , } 
 
-### `src/service/interpolate.rs` (Role: general, Lines: 259)
+### `src/service/interpolate.rs` (Role: general, Lines: 266)
 - **Responsibility**: Core general logic in src/service/interpolate.rs
 - **Imports**: use std :: path :: Path , use tokio :: process :: Child , use tokio :: sync :: { mpsc , watch } , use crate :: domain :: config :: EncodeConfig , use crate :: domain :: queue :: JobProgress , use crate :: error :: AppError , use crate :: infra :: ffmpeg :: stderr_tail , use crate :: infra :: ffprobe :: MediaInfo , use crate :: service :: rife_run :: { EncoderOptions , RifeRunner , spawn_decoder , spawn_encoder , spawn_encoder_with_options , stream_enc_progress , } , use chunks :: { FeedParams , feed_chunks } 
 - **Types & Enums**:
@@ -417,7 +417,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn write_label_badge (path : & Path , text : & str , accent : [u8 ; 4]) -> Result < () , AppError >
   ```
 
-### `src/service/motion_test.rs` (Role: general, Lines: 373)
+### `src/service/motion_test.rs` (Role: general, Lines: 379)
 - **Responsibility**: Core general logic in src/service/motion_test.rs
 - **Imports**: use std :: path :: { Path , PathBuf } , use std :: sync :: atomic :: { AtomicU64 , Ordering } , use tokio :: sync :: { mpsc , watch } , use crate :: domain :: config :: { ENCODER_CODEC , ENCODER_PIX_FMT , EncodeConfig } , use crate :: domain :: fps :: OutputFps , use crate :: domain :: motion_test :: { MotionTestBundle , MotionVariant } , use crate :: domain :: queue :: JobProgress , use crate :: error :: AppError , use crate :: infra :: ffmpeg :: { cleanup_part_file , run_ffmpeg_with_progress } , use crate :: infra :: ffprobe :: MediaInfo , use crate :: infra :: shaders :: { build_shader_bundle , shader_cache_dir } , use crate :: service :: interpolate :: { InterpolateRequest , run_rife_pair } , use crate :: service :: rife_run :: RifeRunner , use grid :: { GridRequest , build_compare_grid } 
 - **Types & Enums**:
@@ -447,18 +447,21 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   async fn render_pair (& self , req : PairRequest , generation : u64) -> Option < PreviewPair >
   ```
 
-### `src/service/rife_run.rs` (Role: general, Lines: 293)
+### `src/service/rife_run.rs` (Role: general, Lines: 376)
 - **Responsibility**: Core general logic in src/service/rife_run.rs
-- **Imports**: use std :: fs :: File , use std :: io :: BufWriter , use std :: path :: Path , use std :: process :: Stdio , use tokio :: io :: { AsyncBufReadExt , AsyncRead , BufReader } , use tokio :: process :: Child , use tokio :: sync :: { mpsc , watch } , use crate :: domain :: config :: { ENCODER_CODEC , ENCODER_PIX_FMT , ENCODER_PRESET } , use crate :: domain :: queue :: JobProgress , use crate :: error :: AppError , use crate :: infra :: ffmpeg :: { apply_progress_line , stderr_tail } , use crate :: infra :: probe :: rife :: { discover_rife_model , find_rife_binary } , use crate :: infra :: tools :: { async_command , async_command_path , shader_command } , use crate :: service :: interpolate :: InterpolateRequest 
+- **Imports**: use std :: fs :: File , use std :: io :: BufWriter , use std :: path :: Path , use std :: process :: Stdio , use std :: time :: { Duration , Instant } , use tokio :: io :: { AsyncBufReadExt , AsyncRead , BufReader } , use tokio :: process :: Child , use tokio :: sync :: { mpsc , watch } , use crate :: domain :: config :: { ENCODER_CODEC , ENCODER_PIX_FMT , ENCODER_PRESET } , use crate :: domain :: queue :: JobProgress , use crate :: error :: AppError , use crate :: infra :: ffmpeg :: { apply_progress_line , stderr_tail } , use crate :: infra :: probe :: rife :: { discover_rife_model , find_rife_binary } , use crate :: infra :: tools :: { async_command , async_command_path , shader_command } , use crate :: service :: interpolate :: InterpolateRequest 
 - **Types & Enums**:
   ```rust
   pub struct RifeRunner
+  pub struct RifeProgress
+  pub struct RifeChunkArgs
   pub struct EncoderOptions
   ```
 - **Public Functions & Signatures**:
   ```rust
   fn discover () -> Result < Self , AppError >
-  async fn interpolate_dir (& self , in_dir : & Path , out_dir : & Path , target_frames : u64 , mut cancel_rx : watch :: Receiver < bool > ,) -> Result < () , AppError >
+  async fn interpolate_dir (& self , args : RifeChunkArgs < '_ > , mut cancel_rx : watch :: Receiver < bool > ,) -> Result < () , AppError >
+  fn count_png_files (dir : & Path) -> u64
   fn downsample_luma (rgb : & [u8] , width : usize , height : usize) -> Vec < u8 >
   fn write_rgb_png (path : & Path , width : u32 , height : u32 , rgb : & [u8]) -> Result < () , AppError >
   fn frame_png_path (dir : & Path , zero_based_idx : usize) -> std :: path :: PathBuf
