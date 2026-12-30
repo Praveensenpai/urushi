@@ -2,6 +2,7 @@ use std::fs::File;
 use std::io::BufWriter;
 use std::path::Path;
 use std::process::Stdio;
+use std::time::{Duration, Instant};
 
 use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 use tokio::process::Child;
@@ -20,6 +21,22 @@ use crate::service::interpolate::InterpolateRequest;
 pub struct RifeRunner {
     pub binary: std::path::PathBuf,
     pub model_dir: std::path::PathBuf,
+}
+
+/// Progress reporting context for one chunk of `rife-ncnn-vulkan`.
+pub struct RifeProgress<'a> {
+    pub base_frames: u64,
+    pub total_frames: u64,
+    pub tx: &'a mpsc::Sender<JobProgress>,
+    pub started: Instant,
+}
+
+/// Directory arguments for one `rife-ncnn-vulkan` chunk invocation.
+pub struct RifeChunkArgs<'a> {
+    pub in_dir: &'a Path,
+    pub out_dir: &'a Path,
+    pub target_frames: u64,
+    pub progress: Option<RifeProgress<'a>>,
 }
 
 impl RifeRunner {
@@ -47,20 +64,18 @@ impl RifeRunner {
         })
     }
 
-    /// Runs `rife-ncnn-vulkan` on a directory of sequential PNG frames with cancellation support.
+    /// Runs `rife-ncnn-vulkan` on a directory of sequential PNG frames with live progress.
     pub async fn interpolate_dir(
         &self,
-        in_dir: &Path,
-        out_dir: &Path,
-        target_frames: u64,
+        args: RifeChunkArgs<'_>,
         mut cancel_rx: watch::Receiver<bool>,
     ) -> Result<(), AppError> {
         let mut child = async_command_path(&self.binary)
             .args(["-i"])
-            .arg(in_dir)
+            .arg(args.in_dir)
             .args(["-o"])
-            .arg(out_dir)
-            .args(["-n", &target_frames.to_string(), "-m"])
+            .arg(args.out_dir)
+            .args(["-n", &args.target_frames.to_string(), "-m"])
             .arg(&self.model_dir)
             .args(["-f", "%08d.png"])
             .kill_on_drop(true)
@@ -84,15 +99,14 @@ impl RifeRunner {
         let result = tokio::select! {
             biased;
             _ = cancel_rx.wait_for(|stop| *stop) => Err(AppError::Cancelled),
-            res = async {
-                tokio::try_join!(
-                    child.wait(),
-                    stderr_tail(stdout),
-                    stderr_tail(stderr),
-                )
-            } => res.map_err(AppError::Io),
+            res = wait_rife_with_progress(
+                &mut child,
+                stdout,
+                stderr,
+                (args.out_dir, args.progress),
+            ) => res,
         };
-        let (status, _, err_tail) = match result {
+        let (status, err_tail) = match result {
             Ok(out) => out,
             Err(err) => {
                 let _ = child.kill().await;
@@ -108,6 +122,66 @@ impl RifeRunner {
         }
         Ok(())
     }
+}
+
+async fn wait_rife_with_progress(
+    child: &mut Child,
+    stdout: tokio::process::ChildStdout,
+    stderr: tokio::process::ChildStderr,
+    monitor: (&Path, Option<RifeProgress<'_>>),
+) -> Result<(std::process::ExitStatus, String), AppError> {
+    let (out_dir, progress) = monitor;
+    let poll = async {
+        if let Some(prog) = progress {
+            poll_rife_out_dir(out_dir, prog).await;
+        }
+        std::future::pending::<()>().await
+    };
+    let work = async { tokio::try_join!(child.wait(), stderr_tail(stdout), stderr_tail(stderr)) };
+    tokio::pin!(poll);
+    tokio::pin!(work);
+    let out = tokio::select! {
+        res = &mut work => Some(res.map_err(AppError::Io)?),
+        () = &mut poll => None,
+    };
+    let (status, _, err_tail) =
+        out.ok_or_else(|| AppError::InvalidOutput("rife poll ended unexpectedly".into()))?;
+    Ok((status, err_tail))
+}
+
+async fn poll_rife_out_dir(out_dir: &Path, prog: RifeProgress<'_>) {
+    let mut tick = tokio::time::interval(Duration::from_millis(500));
+    loop {
+        tick.tick().await;
+        let dir = out_dir.to_path_buf();
+        let count = tokio::task::spawn_blocking(move || count_png_files(&dir))
+            .await
+            .unwrap_or(0);
+        let done = (prog.base_frames + count).min(prog.total_frames);
+        let elapsed = prog.started.elapsed().as_secs_f64();
+        let fps = if elapsed > 0.25 {
+            done as f64 / elapsed
+        } else {
+            0.0
+        };
+        let _ = prog.tx.try_send(JobProgress {
+            frame: done,
+            total_frames: prog.total_frames,
+            fps,
+            ..JobProgress::default()
+        });
+    }
+}
+
+/// Counts generated `.png` frames inside a RIFE chunk output directory.
+pub fn count_png_files(dir: &Path) -> u64 {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return 0;
+    };
+    entries
+        .flatten()
+        .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "png"))
+        .count() as u64
 }
 
 /// Downsamples an RGB24 frame into a small grayscale buffer for fast scene-cut detection.
@@ -289,5 +363,14 @@ mod tests {
         let path = frame_png_path(dir.path(), 0);
         write_rgb_png(&path, 64, 64, &rgb).expect("write png");
         assert!(path.is_file());
+    }
+
+    #[test]
+    fn count_png_files_counts_only_pngs() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        std::fs::write(dir.path().join("00000001.png"), b"a").expect("write");
+        std::fs::write(dir.path().join("00000002.png"), b"b").expect("write");
+        std::fs::write(dir.path().join("notes.txt"), b"c").expect("write");
+        assert_eq!(super::count_png_files(dir.path()), 2);
     }
 }

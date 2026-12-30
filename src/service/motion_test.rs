@@ -309,8 +309,14 @@ where
             let msg = if prog.frame == 0 {
                 format!("{label_owned}…")
             } else {
+                let eta = prog
+                    .eta_secs(dur_secs)
+                    .map(|s| format!(" · ~{} left", crate::domain::format::format_duration(s)))
+                    .unwrap_or_default();
                 format!(
-                    "{label_owned} · {:.0}% ({:.1} fps)",
+                    "{label_owned} · {}/{} · {:.0}% ({:.1} fps){eta}",
+                    prog.frame,
+                    prog.total_frames,
                     local * 100.0,
                     prog.fps
                 )

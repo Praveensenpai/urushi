@@ -5,8 +5,11 @@ use tokio::process::{ChildStdin, ChildStdout};
 use tokio::sync::watch;
 
 use crate::domain::fps::{SCENE_CUT_THRESHOLD, map_frame_position, scene_diff};
+use crate::domain::queue::JobProgress;
 use crate::error::AppError;
-use crate::service::rife_run::{RifeRunner, downsample_luma, frame_png_path, write_rgb_png};
+use crate::service::rife_run::{
+    RifeChunkArgs, RifeProgress, RifeRunner, downsample_luma, frame_png_path, write_rgb_png,
+};
 
 /// Number of source frames owned per RIFE chunk (keeps disk bounded while amortizing model load).
 const CHUNK_OWNED_FRAMES: usize = 96;
@@ -18,6 +21,8 @@ pub(super) struct FeedParams<'a> {
     pub src_fps: f64,
     pub dst_fps: f64,
     pub max_out: Option<u64>,
+    pub total_out: u64,
+    pub progress_tx: Option<tokio::sync::mpsc::Sender<JobProgress>>,
 }
 
 struct ChunkState {
@@ -25,6 +30,8 @@ struct ChunkState {
     carry_gray: Vec<u8>,
     global_src_start: u64,
     next_out_k: u64,
+    rife_done: u64,
+    started: std::time::Instant,
     rgb_buf: Vec<u8>,
 }
 
@@ -52,6 +59,8 @@ pub(super) async fn feed_chunks(
         carry_gray: Vec::new(),
         global_src_start: 0,
         next_out_k: 0,
+        rife_done: 0,
+        started: std::time::Instant::now(),
         rgb_buf: vec![0u8; params.frame_bytes],
     };
     let mut eof = false;
@@ -180,10 +189,25 @@ async fn emit_chunk(
         .round()
         .max(chunk.k_frames as f64) as usize;
     if chunk.k_frames >= 2 {
+        let progress = params.progress_tx.as_ref().map(|tx| RifeProgress {
+            base_frames: state.rife_done,
+            total_frames: params.total_out,
+            tx,
+            started: state.started,
+        });
         params
             .runner
-            .interpolate_dir(io.in_dir, io.out_dir, m_chunk as u64, io.cancel_rx.clone())
+            .interpolate_dir(
+                RifeChunkArgs {
+                    in_dir: io.in_dir,
+                    out_dir: io.out_dir,
+                    target_frames: m_chunk as u64,
+                    progress,
+                },
+                io.cancel_rx.clone(),
+            )
             .await?;
+        state.rife_done = (state.rife_done + m_chunk as u64).min(params.total_out);
     }
     let src_end = state.global_src_start as f64 + chunk.owned as f64;
     let t_step = params.src_fps / params.dst_fps;

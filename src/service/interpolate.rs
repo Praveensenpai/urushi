@@ -36,14 +36,13 @@ pub async fn run_rife_encode(
     let (target_fps, max_out, total_out) = resolve_targets(req);
     let mut decoder = spawn_decoder(req)?;
     let mut encoder = spawn_encoder(req, target_fps)?;
-    let feed = build_feed_params(&runner, req, target_fps, max_out);
-    let res = drive_pipeline(
-        feed,
-        (&mut decoder, &mut encoder),
-        (total_out, progress_tx),
-        cancel_rx,
-    )
-    .await;
+    let feed = build_feed_params(
+        &runner,
+        req,
+        (target_fps, max_out, total_out),
+        Some(progress_tx.clone()),
+    );
+    let res = drive_pipeline(feed, (&mut decoder, &mut encoder), total_out, cancel_rx).await;
     let _ = decoder.kill().await;
     if res.is_err() {
         let _ = encoder.kill().await;
@@ -78,11 +77,16 @@ pub async fn run_rife_pair(
             use_shader_device: true,
         },
     )?;
-    let feed = build_feed_params(&runner, shader_req, target_fps, max_out);
+    let feed = build_feed_params(
+        &runner,
+        shader_req,
+        (target_fps, max_out, total_out),
+        Some(progress_tx.clone()),
+    );
     let res = drive_pair_pipeline(
         feed,
         (&mut decoder, &mut enc_plain, &mut enc_shader),
-        (total_out, progress_tx),
+        total_out,
         cancel_rx,
     )
     .await;
@@ -110,9 +114,10 @@ fn resolve_targets(req: &InterpolateRequest<'_>) -> (f64, Option<u64>, u64) {
 fn build_feed_params<'a>(
     runner: &'a RifeRunner,
     req: &InterpolateRequest<'_>,
-    target_fps: f64,
-    max_out: Option<u64>,
+    targets: (f64, Option<u64>, u64),
+    progress_tx: Option<mpsc::Sender<JobProgress>>,
 ) -> FeedParams<'a> {
+    let (target_fps, max_out, total_out) = targets;
     FeedParams {
         runner,
         dims: (req.media.width, req.media.height),
@@ -120,19 +125,21 @@ fn build_feed_params<'a>(
         src_fps: req.media.fps,
         dst_fps: target_fps,
         max_out,
+        total_out,
+        progress_tx,
     }
 }
 
 async fn drive_pipeline(
     feed: FeedParams<'_>,
     procs: (&mut Child, &mut Child),
-    prog: (u64, mpsc::Sender<JobProgress>),
+    total_out: u64,
     mut cancel_rx: watch::Receiver<bool>,
 ) -> Result<(), AppError> {
     let (decoder, encoder) = procs;
-    let (total_out, progress_tx) = prog;
     let (dec_out, dec_err) = take_decoder_pipes(decoder)?;
     let (enc_in, enc_out, enc_err) = take_encoder_pipes(encoder, "encoder")?;
+    let (discard_tx, _discard_rx) = mpsc::channel(1);
     let feed_cancel = cancel_rx.clone();
 
     tokio::select! {
@@ -144,7 +151,7 @@ async fn drive_pipeline(
                 decoder.wait(),
                 stderr_tail(dec_err),
                 encoder.wait(),
-                stream_enc_progress(enc_out, total_out, progress_tx),
+                stream_enc_progress(enc_out, total_out, discard_tx),
                 stderr_tail(enc_err),
             );
             feed_res?;
@@ -157,15 +164,15 @@ async fn drive_pipeline(
 async fn drive_pair_pipeline(
     feed: FeedParams<'_>,
     procs: (&mut Child, &mut Child, &mut Child),
-    prog: (u64, mpsc::Sender<JobProgress>),
+    total_out: u64,
     mut cancel_rx: watch::Receiver<bool>,
 ) -> Result<(), AppError> {
     let (decoder, enc_plain, enc_shader) = procs;
-    let (total_out, progress_tx) = prog;
     let (dec_out, dec_err) = take_decoder_pipes(decoder)?;
     let (plain_in, plain_out, plain_err) = take_encoder_pipes(enc_plain, "plain encoder")?;
     let (shader_in, shader_out, shader_err) = take_encoder_pipes(enc_shader, "shader encoder")?;
-    let (discard_tx, _discard_rx) = mpsc::channel(1);
+    let (discard_plain, _rx_plain) = mpsc::channel(1);
+    let (discard_shader, _rx_shader) = mpsc::channel(1);
     let feed_cancel = cancel_rx.clone();
 
     tokio::select! {
@@ -178,14 +185,14 @@ async fn drive_pair_pipeline(
                 async {
                     tokio::join!(
                         enc_plain.wait(),
-                        stream_enc_progress(plain_out, total_out, discard_tx),
+                        stream_enc_progress(plain_out, total_out, discard_plain),
                         stderr_tail(plain_err),
                     )
                 },
                 async {
                     tokio::join!(
                         enc_shader.wait(),
-                        stream_enc_progress(shader_out, total_out, progress_tx),
+                        stream_enc_progress(shader_out, total_out, discard_shader),
                         stderr_tail(shader_err),
                     )
                 },

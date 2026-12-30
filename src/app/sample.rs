@@ -87,7 +87,17 @@ async fn measure(
                 } else if progress.frame == 0 {
                     format!("Preparing frames · {elapsed}s elapsed")
                 } else {
-                    format!("Encoding {:.0}% · {:.1} fps · {elapsed}s elapsed", fraction * 100.0, progress.fps)
+                    let eta = progress
+                        .eta_secs(0.0)
+                        .map(|s| format!(" · ~{} left", crate::domain::format::format_duration(s)))
+                        .unwrap_or_default();
+                    format!(
+                        "Encoding {}/{} · {:.0}% · {:.1} fps · {elapsed}s elapsed{eta}",
+                        progress.frame,
+                        progress.total_frames,
+                        fraction * 100.0,
+                        progress.fps
+                    )
                 };
                 let _ = weak.upgrade_in_event_loop(move |ui| {
                     ui.set_sample_status(label.into());
