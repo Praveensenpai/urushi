@@ -149,6 +149,7 @@ jobs:
 
   publish:
     name: Publish Release Assets
+    if: ${{ always() && (needs.build-linux.result == 'success' || needs.build-macos.result == 'success' || needs.build-windows.result == 'success') }}
     needs: [build-linux, build-macos, build-windows]
     runs-on: ubuntu-latest
 
