@@ -120,9 +120,9 @@ async fn compute_sha256(path: &Path) -> Result<String, AppError> {
         if !out.status.success() {
             return Err(AppError::InvalidOutput("failed to hash download".into()));
         }
-        return Ok(String::from_utf8_lossy(&out.stdout)
+        Ok(String::from_utf8_lossy(&out.stdout)
             .trim()
-            .to_ascii_lowercase());
+            .to_ascii_lowercase())
     }
     #[cfg(not(windows))]
     {

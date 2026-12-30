@@ -17,8 +17,22 @@ pub enum UpdateState {
     UpToDate(String),
     Available(UpdateCandidate),
     Installing(String),
+    #[cfg(not(windows))]
     Installed(String),
     Error(String),
+}
+
+impl UpdateState {
+    fn is_locked(&self) -> bool {
+        #[cfg(not(windows))]
+        let locked = matches!(
+            self,
+            Self::Checking | Self::Installing(_) | Self::Installed(_)
+        );
+        #[cfg(windows)]
+        let locked = matches!(self, Self::Checking | Self::Installing(_));
+        locked
+    }
 }
 
 struct UpdateSnapshot {
@@ -79,6 +93,7 @@ fn state_fields(state: &UpdateState, channel: &str) -> (String, &'static str, St
             true,
             true,
         ),
+        #[cfg(not(windows))]
         UpdateState::Installed(tag) => (
             format!("Updated to {tag} · Restart Urushi"),
             "ok",
@@ -109,10 +124,7 @@ pub fn bind_update_callbacks(ui: &MainWindow, state: &SharedState) {
     let st = Arc::clone(state);
     ui.on_update_toggle_beta(move |enabled| {
         if let Ok(mut guard) = st.lock() {
-            if matches!(
-                guard.update,
-                UpdateState::Checking | UpdateState::Installing(_) | UpdateState::Installed(_)
-            ) {
+            if guard.update.is_locked() {
                 return;
             }
             guard.config.include_beta = enabled;
@@ -132,12 +144,7 @@ pub fn bind_update_callbacks(ui: &MainWindow, state: &SharedState) {
 fn trigger_update_action(weak: Weak<MainWindow>, state: SharedState) {
     let (candidate, include_beta, rt) = {
         let Ok(mut guard) = state.lock() else { return };
-        if guard.batch_cancel_tx.is_some()
-            || matches!(
-                guard.update,
-                UpdateState::Checking | UpdateState::Installing(_) | UpdateState::Installed(_)
-            )
-        {
+        if guard.batch_cancel_tx.is_some() || guard.update.is_locked() {
             return;
         }
         match guard.update.clone() {

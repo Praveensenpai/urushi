@@ -62,7 +62,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn apply_probe_to_ui (ui : & MainWindow , report : & ProbeReport)
   ```
 
-### `src/app/update.rs` (Role: general, Lines: 212)
+### `src/app/update.rs` (Role: general, Lines: 219)
 - **Responsibility**: Core general logic in src/app/update.rs
 - **Imports**: use std :: sync :: Arc , use slint :: { ComponentHandle , SharedString , Weak } , use crate :: MainWindow , use crate :: app :: SharedState , use crate :: infra :: storage :: save_config , use crate :: service :: update_install :: { InstallOutcome , check_github_updates , install_update } , use crate :: service :: updater :: { CURRENT_VERSION , UpdateCandidate } 
 - **Types & Enums**:
